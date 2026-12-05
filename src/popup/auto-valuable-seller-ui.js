@@ -69,7 +69,7 @@ async function renderValuableTabs() {
 function renderValuableServers(data) {
     _clearEl(valuableContentServers);
     if (!data || !data.servers || data.servers.length === 0) {
-        valuableContentServers.replaceChildren(_h('div', {className: 'auto-jobs-no-jobs'}, 'No valuable data yet. Click "Start Valuable Search" to scan servers.'));
+        valuableContentServers.replaceChildren(_h('div', {className: 'auto-jobs-no-jobs'}, 'No valuable data yet. Click "Scan Servers" to scan servers.'));
         return;
     }
 
@@ -186,7 +186,7 @@ const VALUABLE_SERVER_PATH_LENGTHS = {
 function renderValuableDownloads(data) {
     _clearEl(valuableContentDownloads);
     if (!data || !data.files || data.files.length === 0) {
-        valuableContentDownloads.replaceChildren(_h('div', {className: 'auto-jobs-no-jobs'}, 'No download data yet. Click "Start Valuable Search" to scan.'));
+        valuableContentDownloads.replaceChildren(_h('div', {className: 'auto-jobs-no-jobs'}, 'No download data yet. Click "Scan Servers" to scan.'));
         return;
     }
 
@@ -298,7 +298,7 @@ function renderValuableMaintenance(data) {
     if (_maintTimerInterval) { clearInterval(_maintTimerInterval); _maintTimerInterval = null; }
 
     if (!data || !data.servers || data.servers.length === 0) {
-        valuableContentMaintenance.replaceChildren(_h('div', {className: 'auto-jobs-no-jobs'}, 'Run "Start Valuable Search" to see the maintenance status of servers. If no servers are shown after the search, there is no upcoming or active maintenance.'));
+        valuableContentMaintenance.replaceChildren(_h('div', {className: 'auto-jobs-no-jobs'}, 'Run "Scan Servers" to see the maintenance status of servers. If no servers are shown after the search, there is no upcoming or active maintenance.'));
         return;
     }
 
@@ -544,18 +544,18 @@ async function updateValuableDownloadSelection() {
 // Button mutual exclusion
 function updateValuableButtons() {
     if (valuableSearchRunning) {
-        valuableSearchBtn.textContent = '■ Stop Valuable Search';
+        valuableSearchBtn.textContent = '■ Stop Scanning';
         valuableSearchBtn.className = 'valuable-btn stop';
         valuableSellerBtn.disabled = true;
     } else if (valuableSellerRunning) {
-        valuableSellerBtn.textContent = '■ Stop Valuable Seller';
+        valuableSellerBtn.textContent = '■ Stop Search & Sell';
         valuableSellerBtn.className = 'valuable-btn stop';
         valuableSearchBtn.disabled = true;
     } else {
-        valuableSearchBtn.textContent = '▶ Start Valuable Search';
+        valuableSearchBtn.textContent = '▶ Scan Servers';
         valuableSearchBtn.className = 'valuable-btn start';
         valuableSearchBtn.disabled = false;
-        valuableSellerBtn.textContent = '▶ Start Valuable Seller';
+        valuableSellerBtn.textContent = '▶ Search & Sell Valuables';
         valuableSellerBtn.className = 'valuable-btn start';
         valuableSellerBtn.disabled = false;
     }
