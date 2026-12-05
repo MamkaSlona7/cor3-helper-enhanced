@@ -22,23 +22,23 @@ const EXACT_RU = {
     'Original': 'Оригинал',
 
     // Helper Mode & Pinned Timers
-    '🛡️ Helper-Only Mode': '🛡️ Режим только помощника',
-    '(hides automation)': '(скрывает автоматизацию)',
+    '🛡️ Helper-Only Mode': '🛡️ Без автоматизации',
+    '(hides automation)': '(только просмотр)',
     '📌 Pinned Timers': '📌 Закреплённые таймеры',
 
     // Toggles
-    'Automation/QoL Toggles': 'Переключатели автоматизации и QoL',
+    'Automation/QoL Toggles': 'Настройки автоматизации',
     'Hack Automation Toggles': 'Автоматизация взлома',
-    'Auto Decrypt Hacking': 'Автовзлом: Дешифровка (Decrypt)',
+    'Auto Decrypt Hacking': 'Автовзлом: Подбор кода',
     'Auto ICE Wall Hacking': 'Автовзлом: ICE Wall',
     'Auto Simple Decrypt Hacking': 'Автовзлом: Простой дешифратор',
-    'Auto Daily Hacking': 'Автопрохождение Daily Ops',
+    'Auto Daily Hacking': 'Автопрохождение дейлика',
     'Objective Automation Toggles': 'Автоматизация задач',
-    '🤖 Auto Job Solver UI': '🤖 Панель Auto Job Solver',
-    '💎 Auto Valuable Seller UI': '💎 Панель Auto Valuable Seller',
+    '🤖 Auto Job Solver UI': '🤖 Панель авто-работ',
+    '💎 Auto Valuable Seller UI': '💎 Панель поиска ценностей',
     'Auto Update Markets': 'Автообновление рынков',
     '🔍 Secret Link/Server Finder': '🔍 Поиск скрытых серверов/связей',
-    'QoL Toggles': 'Удобство (QoL)',
+    'QoL Toggles': 'Удобство интерфейса',
     '🎨 Disable Desktop Glitch/Wave': '🎨 Отключить глитч/волну рабочего стола',
     '🎨 Disable Network Fog': '🎨 Отключить туман карты сети',
     '📌 Move Notifications To Left': '📌 Перенести уведомления влево',
@@ -50,14 +50,14 @@ const EXACT_RU = {
     'Inactive': 'Неактивно',
 
     // Auto Job Solver
-    '🤖 Auto Job Solver': '🤖 Авто-решатель работ',
+    '🤖 Auto Job Solver': '🤖 Автовыполнение контрактов',
     '🏠 HOME': '🏠 HOME',
     '🌑 D4RK': '🌑 D4RK',
     'SOYUZ': 'SOYUZ',
     'USOL': 'USOL',
     'Loading job data...': 'Загрузка данных о работах...',
-    '▶ Start Auto Jobs': '▶ Запустить Auto Jobs',
-    '■ Stop Auto Jobs': '■ Остановить Auto Jobs',
+    '▶ Start Auto Jobs': '▶ Начать выполнение',
+    '■ Stop Auto Jobs': '■ Стоп',
     '🔄 Auto Finish All Jobs': '🔄 Автозавершение всех работ',
     '🖥️ Debug Console': '🖥️ Консоль отладки',
     'Jobs': 'Работы',
@@ -209,7 +209,7 @@ const EXACT_RU = {
     // Archived & Loadout
     '📦 Archived Expeditions': '📦 Архив экспедиций',
     'Loading archived expeditions...': 'Загрузка архива экспедиций...',
-    '🖥️ Loadout': '🖥️ Снаряжение (Loadout)',
+    '🖥️ Loadout': '🖥️ Железо и софт',
     '⚙️ Hardwares': '⚙️ Железо',
     'No loadout data yet': 'Данных о снаряжении пока нет',
     '💾 Softwares': '💾 Софт',
@@ -245,7 +245,7 @@ const EXACT_RU = {
     'Delete': 'Удалить',
 
     // Dev TCs & Updates
-    '🧪 Dev TCs': '🧪 Тесты (Dev TCs)',
+    '🧪 Dev TCs': '🧪 Отладка',
     'Toggles': 'Переключатели',
     '🔧 TC Toggle 1 (placeholder)': '🔧 TC Переключатель 1 (заглушка)',
     '🔧 TC Toggle 2 (placeholder)': '🔧 TC Переключатель 2 (заглушка)',
@@ -302,16 +302,24 @@ const EXACT_RU = {
     'Cancel server forcing and reset stuck state': 'Отменить перегрузку серверов и сбросить зависшее состояние',
 };
 
+function ruTime(str) {
+    return str
+        .replace(/(\d+)d\b/g, '$1д')
+        .replace(/(\d+)h\b/g, '$1ч')
+        .replace(/(\d+)m\b/g, '$1м')
+        .replace(/(\d+)s\b/g, '$1с');
+}
+
 const PATTERN_RU = [
-    [/^⏳\s*Jobs Reset:\s*(.*)$/, (_, rest) => `⏳ Сброс работ: ${rest}`],
-    [/^Jobs Reset:\s*(.*)$/, (_, rest) => `Сброс работ: ${rest}`],
-    [/^⏳\s*Next Task:\s*(.*)$/, (_, rest) => `⏳ След. задание: ${rest}`],
-    [/^Last updated:\s*(.*)$/i, (_, rest) => `Обновлено: ${rest}`],
+    [/^⏳\s*Jobs Reset:\s*(.*)$/, (_, rest) => `⏳ Сброс работ: ${ruTime(rest)}`],
+    [/^Jobs Reset:\s*(.*)$/, (_, rest) => `Сброс работ: ${ruTime(rest)}`],
+    [/^⏳\s*Next Task:\s*(.*)$/, (_, rest) => `⏳ След. задание: ${ruTime(rest)}`],
+    [/^Last updated:\s*(.*)$/i, (_, rest) => `Обновлено: ${ruTime(rest)}`],
     [/^Updated\s+just now$/i, () => 'Обновлено только что'],
-    [/^Updated\s+(.+)\s+ago$/i, (_, rest) => `Обновлено ${rest} назад`],
-    [/^Updated:\s*(.*)$/i, (_, rest) => `Обновлено: ${rest}`],
+    [/^Updated\s+(.+)\s+ago$/i, (_, rest) => `Обновлено ${ruTime(rest)} назад`],
+    [/^Updated:\s*(.*)$/i, (_, rest) => `Обновлено: ${ruTime(rest)}`],
     [/^(?:⚠️\s*)?(\S+)\s+market server is currently unreachable\s*\(([\s\S]+)\)\.?$/i, (_, srv, reason) => {
-        const r = reason
+        const r = ruTime(reason)
             .replace(/\s+/g, ' ')
             .replace(/in maintenance/g, 'на техработах')
             .replace(/remaining/g, 'осталось');
@@ -332,7 +340,8 @@ const PATTERN_RU = [
     [/^Tier:\s*(.*)$/, (_, rest) => `Тир: ${rest}`],
     [/^Type:\s*(.*)$/, (_, rest) => `Тип: ${rest}`],
     [/^\((\d+)\s+pending\)$/, (_, n) => `(${n} ожидает)`],
-    [/^⏳\s*Deadline:\s*(.+)\s+remaining$/, (_, rest) => `⏳ Дедлайн: осталось ${rest}`],
+    [/^⏳\s*Deadline:\s*(.+)\s+remaining$/, (_, rest) => `⏳ Дедлайн: осталось ${ruTime(rest)}`],
+    [/^(?:\d+[dhms](?:\s*:\s*|\s+))*\d+[dhms]$/, (m) => ruTime(m)],
     [/^Risk:\s*(.*)$/, (_, rest) => `Риск: ${rest}`],
     [/^Loot:\s*(.*)$/, (_, rest) => `Добыча: ${rest}`],
     [/^(🎖️\s*)?Score:\s*(.*)$/, (_, badge, rest) => `${badge || ''}Оценка: ${rest}`],
