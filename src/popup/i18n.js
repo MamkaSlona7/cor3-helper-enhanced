@@ -22,7 +22,7 @@ const EXACT_RU = {
     'Original': 'Оригинал',
 
     // Helper Mode & Pinned Timers
-    '🛡️ Helper-Only Mode': '🛡️ Без автоматизации',
+    '🛡️ View-Only Mode': '🛡️ Без автоматизации',
     '(hides automation)': '(только просмотр)',
     '📌 Pinned Timers': '📌 Закреплённые таймеры',
 
@@ -34,8 +34,8 @@ const EXACT_RU = {
     'Auto Simple Decrypt Hacking': 'Автовзлом: Простой дешифратор',
     'Auto Daily Hacking': 'Автопрохождение дейлика',
     'Objective Automation Toggles': 'Автоматизация задач',
-    '🤖 Auto Job Solver UI': '🤖 Панель авто-работ',
-    '💎 Auto Valuable Seller UI': '💎 Панель поиска ценностей',
+    '🤖 Auto Jobs UI': '🤖 Панель авто-работ',
+    '💎 Valuables & Servers UI': '💎 Панель поиска ценностей',
     'Auto Update Markets': 'Автообновление рынков',
     '🔍 Secret Link/Server Finder': '🔍 Поиск скрытых серверов/связей',
     'QoL Toggles': 'Удобство интерфейса',
@@ -56,8 +56,8 @@ const EXACT_RU = {
     'SOYUZ': 'SOYUZ',
     'USOL': 'USOL',
     'Loading job data...': 'Загрузка данных о работах...',
-    '▶ Start Auto Jobs': '▶ Начать выполнение',
-    '■ Stop Auto Jobs': '■ Стоп',
+    '▶ Run Contracts': '▶ Начать выполнение',
+    '■ Stop': '■ Стоп',
     '🔄 Auto Finish All Jobs': '🔄 Автозавершение всех работ',
     '🖥️ Debug Console': '🖥️ Консоль отладки',
     'Jobs': 'Работы',

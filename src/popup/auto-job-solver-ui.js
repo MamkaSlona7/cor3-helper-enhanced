@@ -502,7 +502,7 @@ copyAllLogsBtn.addEventListener('click', async () => {
 autoJobsStartBtn.addEventListener('click', async () => {
     if (autoJobsRunning) {
         autoJobsRunning = false;
-        autoJobsStartBtn.textContent = '▶ Start Auto Jobs';
+        autoJobsStartBtn.textContent = '▶ Run Contracts';
         autoJobsStartBtn.className = 'auto-jobs-btn-start start';
         addAutoJobLog('Auto Jobs stopped by user.', 'warn');
         try {
@@ -512,7 +512,7 @@ autoJobsStartBtn.addEventListener('click', async () => {
         await chrome.storage.local.set({ autoJobsRunning: false });
     } else {
         autoJobsRunning = true;
-        autoJobsStartBtn.textContent = '■ Stop Auto Jobs';
+        autoJobsStartBtn.textContent = '■ Stop';
         autoJobsStartBtn.className = 'auto-jobs-btn-start stop';
 
         const { marketData, darkMarketData, soyuzMarketData, usolMarketData } = await chrome.storage.local.get(['marketData', 'darkMarketData', 'soyuzMarketData', 'usolMarketData']);
@@ -570,7 +570,7 @@ autoJobsStartBtn.addEventListener('click', async () => {
         if (jobsToRun.length === 0) {
             addAutoJobLog('No jobs selected or available to run.', 'warn');
             autoJobsRunning = false;
-            autoJobsStartBtn.textContent = '▶ Start Auto Jobs';
+            autoJobsStartBtn.textContent = '▶ Run Contracts';
             autoJobsStartBtn.className = 'auto-jobs-btn-start start';
             return;
         }
@@ -1001,10 +1001,10 @@ chrome.storage.onChanged.addListener((changes, area) => {
         const running = changes.autoJobsRunning.newValue;
         autoJobsRunning = !!running;
         if (autoJobsRunning) {
-            autoJobsStartBtn.textContent = '■ Stop Auto Jobs';
+            autoJobsStartBtn.textContent = '■ Stop';
             autoJobsStartBtn.className = 'auto-jobs-btn-start stop';
         } else {
-            autoJobsStartBtn.textContent = '▶ Start Auto Jobs';
+            autoJobsStartBtn.textContent = '▶ Run Contracts';
             autoJobsStartBtn.className = 'auto-jobs-btn-start start';
         }
     }
@@ -1078,7 +1078,7 @@ chrome.storage.local.get(['autoJobsDebugLogs', 'autoJobsTracker', 'autoJobsRunni
     }
     if (data.autoJobsRunning) {
         autoJobsRunning = true;
-        autoJobsStartBtn.textContent = '■ Stop Auto Jobs';
+        autoJobsStartBtn.textContent = '■ Stop';
         autoJobsStartBtn.className = 'auto-jobs-btn-start stop';
     }
 });
