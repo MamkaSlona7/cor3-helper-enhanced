@@ -13,6 +13,8 @@ const modifierEditRow = document.getElementById('modifierEditRow');
 const modifierDisplay = document.getElementById('modifierDisplay');
 const modifiersEnabledToggle = document.getElementById('modifiersEnabledToggle');
 const getRidOfVeteransToggle = document.getElementById('getRidOfVeteransToggle');
+const presetMaxLootBtn = document.getElementById('presetMaxLootBtn');
+const presetMinRiskBtn = document.getElementById('presetMinRiskBtn');
 
 let savedLootMod = 1;
 let savedRiskMod = -5;
@@ -48,9 +50,32 @@ editModifiersBtn.addEventListener('click', () => {
     modifierDisplay.style.display = 'none';
 });
 
+function applyModifierPreset(loot, risk) {
+    savedLootMod = loot;
+    savedRiskMod = risk;
+    modifiersEnabled = true;
+    modifiersEnabledToggle.checked = true;
+    modifierEditRow.style.display = 'none';
+    modifierDisplay.style.display = '';
+    syncModifiers();
+    updateModifierDisplayValues();
+    saveDecisionModifiers();
+    reRenderDecisions();
+}
+
+if (presetMaxLootBtn) {
+    presetMaxLootBtn.addEventListener('click', () => applyModifierPreset(9, 0));
+}
+
+if (presetMinRiskBtn) {
+    presetMinRiskBtn.addEventListener('click', () => applyModifierPreset(0, -9));
+}
+
 saveModifiersBtn.addEventListener('click', () => {
-    savedLootMod = parseInt(lootModInput.value) || 3;
-    savedRiskMod = parseInt(riskModInput.value) || -2;
+    const parsedLoot = parseInt(lootModInput.value, 10);
+    const parsedRisk = parseInt(riskModInput.value, 10);
+    savedLootMod = Number.isNaN(parsedLoot) ? 1 : parsedLoot;
+    savedRiskMod = Number.isNaN(parsedRisk) ? -5 : parsedRisk;
     modifierEditRow.style.display = 'none';
     modifierDisplay.style.display = '';
     syncModifiers();
