@@ -23,6 +23,7 @@
 - **Запуск работ только вручную (`src/background/auto-finish-jobs.js`, `src/content/auto-refresh.js`)**: отключён фоновый автозапуск `Auto Finish All` по таймеру, а `checkAutoRefresh` привязан к `autoUpdateMarkets`.
 - **Отключение перебора серверов при загрузке страницы (`src/content-early/market-requests.js`, `src/content-early/expeditions.js`)**: во время начальной загрузки (`__cor3InitialFetchInProgress`) динамический проброс маршрутов пропускается; при отсутствии софта взлома (`sai-no-hack-software`) перебор прерывается сразу, добавлено кэширование неудачных узлов.
 - **Управление перегрузкой серверов (`src/popup/auto-valuable-seller-ui.js`, `src/auto-valuable-seller/maintenance.js`, `src/auto-valuable-seller/index.js`, `src/content/message-listener.js`)**: добавлены кнопки **Select all / Deselect all** и **Cancel forcing** для отмены/сброса зависшей перегрузки серверов.
+- **Переключение языка интерфейса EN / RU (`src/popup/i18n.js`, `src/html/popup.html`)**: добавлена кнопка **EN / RU** в шапке расширения для полного перевода всего интерфейса на русский язык с сохранением выбора.
 - **Ускорение работы и оптимизация кода**: ускорены все основные процессы автоматизации (уменьшены искусственные задержки и таймауты, добавлено кэширование неудачных проверок и параллельные запросы), а ряд громоздких методов переписан на более простые и быстрые алгоритмы.
 
 ### Возможности
@@ -133,6 +134,7 @@ The use of automation tools may be detectable by the site's developers and could
 - **Manual-Only Auto Jobs & Market Refresh (`src/background/auto-finish-jobs.js`, `src/content/auto-refresh.js`)**: Disabled automatic background `Auto Finish All` alarm scheduling so jobs run only when manually started; gated `checkAutoRefresh` behind `autoUpdateMarkets`.
 - **No Page-Load Server Cycling (`src/content-early/market-requests.js`, `src/content-early/expeditions.js`)**: Skips dynamic path-through server hacking during initial page load (`__cor3InitialFetchInProgress`), caches failed intermediate servers, caps path retries, and aborts immediately on `sai-no-hack-software`.
 - **Maintenance UI Controls (`src/popup/auto-valuable-seller-ui.js`, `src/auto-valuable-seller/maintenance.js`, `src/auto-valuable-seller/index.js`, `src/content/message-listener.js`)**: Added **Select all / Deselect all** button and **Cancel forcing** button to stop or reset stuck batch server-forcing state.
+- **EN / RU Interface Language Switcher (`src/popup/i18n.js`, `src/html/popup.html`)**: Added an **EN / RU** toggle button in the header to translate the entire popup/side-panel UI into Russian with persistent state.
 - **Performance & Code Optimization**: Sped up all core automation processes (reduced artificial delays/timeouts, added negative caching and parallel requests) and rewrote several heavy methods into simpler, faster implementations.
 
 ### Features
