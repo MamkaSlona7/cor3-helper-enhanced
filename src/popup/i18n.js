@@ -97,6 +97,12 @@ const EXACT_RU = {
     'No jobs available. Click': 'Нет доступных работ. Нажмите',
     'to refresh market data.': 'для обновления данных.',
     'No cached market data available.': 'Нет кэшированных данных рынка.',
+    'No market data cached. Click': 'Нет кэшированных данных рынка. Нажмите',
+    'to refresh.': 'для обновления.',
+    'No market data cached. Click 🔄 to refresh.': 'Нет кэшированных данных рынка. Нажмите 🔄 для обновления.',
+    'No alarms configured. Click': 'Будильники не настроены. Нажмите',
+    'to add one.': 'чтобы добавить.',
+    'No alarms configured. Click ➕ to add one.': 'Будильники не настроены. Нажмите ➕, чтобы добавить.',
     'No active expeditions.': 'Нет активных экспедиций.',
 
     // Auto Valuable Seller
