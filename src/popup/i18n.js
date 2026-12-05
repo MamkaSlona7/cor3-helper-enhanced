@@ -81,8 +81,23 @@ const EXACT_RU = {
     'Log jobs on D4RK RM7CE are bugged (logs tab unavailable)': 'Задания на логи на D4RK RM7CE забагованы (вкладка логов недоступна)',
     'Pending': 'Ожидает',
     'Completed': 'Выполнено',
+    'COMPLETED': 'ВЫПОЛНЕНО',
     'Failed': 'Ошибка',
+    'FAILED': 'ПРОВАЛ',
     'Skipped': 'Пропущено',
+    'SKIPPED': 'ПРОПУЩЕНО',
+    'DOWNLOADED': 'СКАЧАНО',
+    'Job': 'Работа',
+    'Server': 'Сервер',
+    'Status': 'Статус',
+    'Reward/Penalty': 'Награда/Штраф',
+    'Reward': 'Награда',
+    'Category': 'Категория',
+    'N/A': 'Н/Д',
+    'No jobs available. Click': 'Нет доступных работ. Нажмите',
+    'to refresh market data.': 'для обновления данных.',
+    'No cached market data available.': 'Нет кэшированных данных рынка.',
+    'No active expeditions.': 'Нет активных экспедиций.',
 
     // Auto Valuable Seller
     '💎 Auto Valuable Seller': '💎 Поиск и продажа ценностей',
@@ -295,8 +310,9 @@ const PATTERN_RU = [
     [/^Updated\s+just now$/i, () => 'Обновлено только что'],
     [/^Updated\s+(.+)\s+ago$/i, (_, rest) => `Обновлено ${rest} назад`],
     [/^Updated:\s*(.*)$/i, (_, rest) => `Обновлено: ${rest}`],
-    [/^(\S+)\s+market server is currently unreachable\s*\((.+)\)\.?$/, (_, srv, reason) => {
+    [/^(?:⚠️\s*)?(\S+)\s+market server is currently unreachable\s*\(([\s\S]+)\)\.?$/i, (_, srv, reason) => {
         const r = reason
+            .replace(/\s+/g, ' ')
             .replace(/in maintenance/g, 'на техработах')
             .replace(/remaining/g, 'осталось');
         return `Сервер рынка ${srv} сейчас недоступен (${r}).`;
