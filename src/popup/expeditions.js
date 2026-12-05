@@ -1,6 +1,6 @@
 // --- Expedition Info + Decisions (inline) ---
 import { getCor3Tab, formatTimeRemaining } from './utils.js';
-import { el, clearEl, noDataMsg } from './dom-helpers.js';
+import { el, _h, clearEl, noDataMsg } from './dom-helpers.js';
 import { updateExpeditionAlarmOptions } from './alarms.js';
 import { refreshAllTimestamps } from './timestamps.js';
 import { state } from './state.js';
