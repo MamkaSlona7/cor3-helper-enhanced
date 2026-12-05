@@ -130,11 +130,9 @@ export function scheduleAutoFinishAllBgDebounced() {
 }
 
 export async function scheduleAutoFinishAllBg() {
-    const settings = await chrome.storage.sync.get('autoFinishAllJobsEnabled');
-    if (!settings.autoFinishAllJobsEnabled) {
-        await chrome.alarms.clear('autoFinishAllJobs');
-        return;
-    }
+    // Disabled automatic background job execution; jobs only run on manual user click
+    await chrome.alarms.clear('autoFinishAllJobs');
+    return;
 
     const { marketData, darkMarketData, soyuzMarketData, usolMarketData, autoJobsRunning, serverMaintenanceMap } = await chrome.storage.local.get(['marketData', 'darkMarketData', 'soyuzMarketData', 'usolMarketData', 'autoJobsRunning', 'serverMaintenanceMap']);
 

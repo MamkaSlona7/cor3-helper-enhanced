@@ -73,6 +73,7 @@ function getMarketTimerSeconds(which) {
 async function checkAutoRefresh() {
     try {
         if (!isContextValid()) return;
+        if (!_autoUpdateMarkets) return;
         if (_seqRefreshRunning || _autoJobsActive || !_initialFetchDone) return;
 
         let needsRefresh = false;

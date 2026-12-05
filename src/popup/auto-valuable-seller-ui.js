@@ -353,12 +353,40 @@ function renderValuableMaintenance(data) {
     if (hasUpcoming) {
         const bottomRow = document.createElement('div');
         bottomRow.className = 'maint-force-selected-row';
+        bottomRow.style.display = 'flex';
+        bottomRow.style.gap = '6px';
+        const selectAllBtn = document.createElement('button');
+        selectAllBtn.className = 'maint-force-selected-btn';
+        selectAllBtn.id = 'maintSelectAllBtn';
+        selectAllBtn.textContent = 'Select all';
+        selectAllBtn.title = 'Toggle selection of all available servers';
+        selectAllBtn.style.width = 'auto';
+        selectAllBtn.style.flex = '0 0 auto';
+        selectAllBtn.style.whiteSpace = 'nowrap';
+        selectAllBtn.style.padding = '6px 10px';
+        function syncMaintSelectAllLabel() {
+            const enabledCbs = Array.from(valuableContentMaintenance.querySelectorAll('.maint-checkbox:not(:disabled)'));
+            const allChecked = enabledCbs.length > 0 && enabledCbs.every(c => c.checked);
+            selectAllBtn.textContent = allChecked ? 'Deselect all' : 'Select all';
+        }
+        selectAllBtn.addEventListener('click', () => {
+            const enabledCbs = Array.from(valuableContentMaintenance.querySelectorAll('.maint-checkbox:not(:disabled)'));
+            const allChecked = enabledCbs.length > 0 && enabledCbs.every(c => c.checked);
+            enabledCbs.forEach(c => { c.checked = !allChecked; });
+            syncMaintSelectAllLabel();
+        });
+        valuableContentMaintenance.querySelectorAll('.maint-checkbox').forEach(c => {
+            c.addEventListener('change', syncMaintSelectAllLabel);
+        });
         const batchBtn = document.createElement('button');
         batchBtn.className = 'maint-force-selected-btn';
         batchBtn.id = 'maintForceSelectedBtn';
         batchBtn.textContent = 'Force selected!';
         batchBtn.title = 'Force maintenance on all checked servers (furthest first)';
+        batchBtn.style.width = 'auto';
+        batchBtn.style.flex = '1';
         batchBtn.addEventListener('click', () => handleForceMaintenanceBatch());
+        bottomRow.appendChild(selectAllBtn);
         bottomRow.appendChild(batchBtn);
         valuableContentMaintenance.appendChild(bottomRow);
     }
@@ -384,7 +412,9 @@ function renderValuableMaintenance(data) {
         const batchBtn = document.getElementById('maintForceSelectedBtn');
         if (fm && fm.batch) {
             allCbs.forEach(cb => { cb.disabled = true; });
-            if (batchBtn) { batchBtn.disabled = true; batchBtn.classList.add('in-progress'); batchBtn.textContent = 'In-progress...'; }
+            if (batchBtn) { batchBtn.disabled = false; batchBtn.classList.add('in-progress'); batchBtn.textContent = 'Cancel forcing'; batchBtn.title = 'Cancel server forcing and reset stuck state'; }
+            const selectAllBtn = document.getElementById('maintSelectAllBtn');
+            if (selectAllBtn) selectAllBtn.disabled = true;
             const batchIds = fm.serverIds || [];
             const currentId = fm.currentServerId || null;
             batchIds.forEach(sid => {
@@ -404,10 +434,45 @@ function renderValuableMaintenance(data) {
     });
 }
 
+function resetForceMaintenanceUI() {
+    const allCbs = valuableContentMaintenance.querySelectorAll('.maint-checkbox');
+    const batchBtn = document.getElementById('maintForceSelectedBtn');
+    allCbs.forEach(cb => { cb.disabled = false; cb.checked = false; });
+    valuableContentMaintenance.querySelectorAll('.maint-status.in-progress').forEach(statusEl => {
+        statusEl.classList.remove('in-progress');
+        statusEl.classList.add('upcoming');
+        statusEl.style.background = '';
+        statusEl.style.color = '';
+        statusEl.style.textAlign = '';
+        statusEl.style.justifySelf = '';
+        statusEl.style.width = '';
+        statusEl.textContent = 'UPCOMING';
+    });
+    if (batchBtn) {
+        batchBtn.disabled = false;
+        batchBtn.classList.remove('in-progress');
+        batchBtn.textContent = 'Force selected!';
+        batchBtn.title = 'Force maintenance on all checked servers (furthest first)';
+    }
+    const selectAllBtn = document.getElementById('maintSelectAllBtn');
+    if (selectAllBtn) {
+        selectAllBtn.disabled = false;
+        selectAllBtn.textContent = 'Select all';
+    }
+}
+
 async function handleForceMaintenanceBatch() {
     const fmCheck = await chrome.storage.local.get('forceMaintenanceInProgress');
     if (fmCheck.forceMaintenanceInProgress && fmCheck.forceMaintenanceInProgress.batch) {
-        addValuableLog('🔧 Force maintenance already running', 'warn');
+        addValuableLog('🛑 Cancelling batch force maintenance...', 'warn');
+        await chrome.storage.local.remove('forceMaintenanceInProgress');
+        try {
+            const tab = await getCor3Tab();
+            if (tab) {
+                await chrome.tabs.sendMessage(tab.id, { action: 'stopForceMaintenance' });
+            }
+        } catch (e) {}
+        resetForceMaintenanceUI();
         return;
     }
 
@@ -424,7 +489,9 @@ async function handleForceMaintenanceBatch() {
     const allCbs = valuableContentMaintenance.querySelectorAll('.maint-checkbox');
     const batchBtn = document.getElementById('maintForceSelectedBtn');
     allCbs.forEach(cb => { cb.disabled = true; });
-    if (batchBtn) { batchBtn.disabled = true; batchBtn.classList.add('in-progress'); batchBtn.textContent = 'In-progress...'; }
+    if (batchBtn) { batchBtn.disabled = false; batchBtn.classList.add('in-progress'); batchBtn.textContent = 'Cancel forcing'; batchBtn.title = 'Cancel server forcing and reset stuck state'; }
+    const selectAllBtn = document.getElementById('maintSelectAllBtn');
+    if (selectAllBtn) selectAllBtn.disabled = true;
 
     serverIds.forEach(sid => {
         const statusEl = valuableContentMaintenance.querySelector(`.maint-status[data-server-id="${sid}"]`);
@@ -651,10 +718,10 @@ chrome.storage.onChanged.addListener((changes, area) => {
     }
     if (changes.valuableForceMaintenanceDone) {
         chrome.storage.local.remove('forceMaintenanceInProgress');
-        const allCbs = valuableContentMaintenance.querySelectorAll('.maint-checkbox');
-        const batchBtn = document.getElementById('maintForceSelectedBtn');
-        allCbs.forEach(cb => { cb.disabled = false; cb.checked = false; });
-        if (batchBtn) { batchBtn.disabled = false; batchBtn.classList.remove('in-progress'); batchBtn.textContent = 'Force selected!'; }
+        resetForceMaintenanceUI();
+    }
+    if (changes.forceMaintenanceInProgress && !changes.forceMaintenanceInProgress.newValue) {
+        resetForceMaintenanceUI();
     }
     if (changes.valuableSearchRunning) {
         valuableSearchRunning = !!changes.valuableSearchRunning.newValue;
@@ -704,7 +771,9 @@ chrome.storage.local.get(['valuableDebugLogs', 'valuableSearchRunning', 'valuabl
             const allCbs = valuableContentMaintenance.querySelectorAll('.maint-checkbox');
             const batchBtn = document.getElementById('maintForceSelectedBtn');
             allCbs.forEach(cb => { cb.disabled = true; });
-            if (batchBtn) { batchBtn.disabled = true; batchBtn.classList.add('in-progress'); batchBtn.textContent = 'Forcing...'; }
+            if (batchBtn) { batchBtn.disabled = false; batchBtn.classList.add('in-progress'); batchBtn.textContent = 'Cancel forcing'; batchBtn.title = 'Cancel server forcing and reset stuck state'; }
+            const selectAllBtn = document.getElementById('maintSelectAllBtn');
+            if (selectAllBtn) selectAllBtn.disabled = true;
         }, 100);
     }
 });

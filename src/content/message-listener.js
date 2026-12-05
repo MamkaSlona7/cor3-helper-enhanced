@@ -399,6 +399,9 @@ export function setupMessageListener() {
                 }, '*');
             }, 500);
             sendResponse({ success: true });
+        } else if (request.action === "stopForceMaintenance") {
+            window.postMessage({ type: 'COR3_VALUABLE_FORCE_MAINT_STOP' }, '*');
+            sendResponse({ success: true });
         } else if (request.action === "startIpSearch") {
             window.postMessage({ type: 'COR3_IP_SEARCH_START' }, '*');
             sendResponse({ success: true });

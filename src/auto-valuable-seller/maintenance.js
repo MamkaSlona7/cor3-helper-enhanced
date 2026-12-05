@@ -67,6 +67,10 @@ export async function forceMaintenanceBatch(servers) {
     var failed = [];
 
     for (var i = 0; i < servers.length; i++) {
+        if (!running || !_forceMaintenanceRunning) {
+            log('Batch force maintenance cancelled', 'warn');
+            break;
+        }
         var srv = servers[i];
         window.postMessage({ type: 'COR3_VALUABLE_FORCE_MAINT_BATCH_PROGRESS', currentServerId: srv.id, serverIds: serverIds }, '*');
 

@@ -24,28 +24,60 @@
 	// --- DOM Detection --------------------------------------------------------
 
 	function findSimpleDecryptApp() {
-		return document.querySelector(
+		var app = document.querySelector(
 			'[data-component-name="SimpleDecryptApplication"], ' +
 			'[data-sentry-component="SimpleDecryptApplication"]'
 		);
+		if (app) return app;
+		var buttons = document.querySelectorAll('button');
+		for (var i = 0; i < buttons.length; i++) {
+			var txt = (buttons[i].textContent || '').trim().toLowerCase();
+			if (txt === 'decrypt' || txt === 'дешифровать') {
+				var parent = buttons[i].parentElement;
+				for (var depth = 0; depth < 6 && parent; depth++) {
+					var pText = parent.textContent || '';
+					if (/DECR[IY]PTION\s+\d+\s*%/i.test(pText) || /Простой дешифратор|Simple Decrypt/i.test(pText)) {
+						return parent;
+					}
+					parent = parent.parentElement;
+				}
+			}
+		}
+		return null;
 	}
 
-	function findDecryptButton() {
-		return document.querySelector(
+	function findDecryptButton(app) {
+		var root = app || document;
+		var btn = root.querySelector(
 			'[data-sentry-element="DecryptButtonStyled"], ' +
 			'button.go1966296074'
 		);
+		if (btn) return btn;
+		var buttons = root.querySelectorAll('button');
+		for (var i = 0; i < buttons.length; i++) {
+			var txt = (buttons[i].textContent || '').trim().toLowerCase();
+			if (txt === 'decrypt' || txt === 'дешифровать') {
+				return buttons[i];
+			}
+		}
+		return null;
 	}
 
 	// Read the progress percentage from the footer label (e.g. "DECRIPTION 45%")
-	function getProgressPercent() {
+	function getProgressPercent(app) {
 		const label = document.querySelector(
 			'[data-sentry-element="FooterCenterLabelStyled"]'
 		);
-		if (!label) return null;
-		const text = label.textContent || '';
-		const match = text.match(/(\d+)\s*%/);
-		return match ? parseInt(match[1], 10) : null;
+		if (label) {
+			const text = label.textContent || '';
+			const match = text.match(/(\d+)\s*%/);
+			if (match) return parseInt(match[1], 10);
+		}
+		if (app) {
+			const match = (app.textContent || '').match(/DECR[IY]PTION\s+(\d+)\s*%/i);
+			if (match) return parseInt(match[1], 10);
+		}
+		return null;
 	}
 
 	// --- Solve one instance of the Simple Decrypt game ------------------------
@@ -57,19 +89,20 @@
 		);
 		postStatus('Simple Decrypt solver started', 'info');
 
-		// Wait a moment for UI to fully render
-		await sleep(500);
+		// Wait briefly for UI to fully render
+		await sleep(150);
 		if (window.__simpleDecryptSolverAbort) return;
 
+		const app = findSimpleDecryptApp();
 		// Find and click the Decrypt button
-		const btn = findDecryptButton();
+		const btn = findDecryptButton(app);
 		if (!btn) {
 			console.log('\uD83D\uDD13 [COR3 Helper] Decrypt button not found');
 			postStatus('Decrypt button not found', 'error');
 			return;
 		}
 
-		btn.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+		btn.click();
 		console.log(
 			'%c\uD83D\uDD13 [COR3 Helper] Clicked Decrypt button — waiting for progress...',
 			'color: #76C1D1'
@@ -80,12 +113,14 @@
 		const startTime = Date.now();
 		const MAX_WAIT = 120000; // 2 minute max wait
 		let lastPercent = -1;
+		let lastClickTime = Date.now();
 
 		while (Date.now() - startTime < MAX_WAIT) {
 			if (window.__simpleDecryptSolverAbort) return;
 
+			const currentApp = findSimpleDecryptApp();
 			// Check if game closed (decryption completed)
-			if (!findSimpleDecryptApp()) {
+			if (!currentApp) {
 				const elapsed = Math.round((Date.now() - startTime) / 1000);
 				console.log(
 					'%c\uD83D\uDD13 [COR3 Helper] Simple Decrypt completed! (' + elapsed + 's)',
@@ -95,8 +130,15 @@
 				return;
 			}
 
-			// Log progress changes
-			const pct = getProgressPercent();
+			// Read progress
+			const pct = getProgressPercent(currentApp);
+			if ((pct === null || pct === 0) && Date.now() - lastClickTime > 1500) {
+				const retryBtn = findDecryptButton(currentApp);
+				if (retryBtn && !retryBtn.disabled) {
+					retryBtn.click();
+					lastClickTime = Date.now();
+				}
+			}
 			if (pct !== null && pct !== lastPercent) {
 				lastPercent = pct;
 				if (pct % 25 === 0 || pct >= 90) {
@@ -135,7 +177,7 @@
 		);
 
 		while (!window.__simpleDecryptSolverAbort) {
-			await sleep(500);
+			await sleep(200);
 
 			const app = findSimpleDecryptApp();
 			if (app) {
@@ -144,8 +186,8 @@
 					'color: #4ec9f3; font-weight: bold'
 				);
 
-				// Wait for game to fully initialize
-				await sleep(1000);
+				// Wait briefly for game to initialize
+				await sleep(150);
 
 				if (window.__simpleDecryptSolverAbort) break;
 

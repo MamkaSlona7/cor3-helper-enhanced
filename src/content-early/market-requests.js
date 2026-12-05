@@ -275,6 +275,11 @@ function __cor3MarketPathThroughRetry(marketType) {
     var cfg = MARKET_CONFIG[marketType];
     if (!cfg) return;
     var label = marketType.toUpperCase();
+    if (window.__cor3InitialFetchInProgress) {
+        console.log('[COR3 Helper] Path-through: skipping ' + label + ' dynamic pathing during initial page load');
+        __cor3PostUnreachable(marketType, null);
+        return;
+    }
     window[cfg.flag] = true;
     console.log('[COR3 Helper] Path-through: fetching network map for ' + label + ' dynamic pathing');
 
@@ -297,10 +302,12 @@ function __cor3MarketPathThroughRetry(marketType) {
         console.log('[COR3 Helper] Path-through: found ' + paths.length + ' viable path(s) to ' + label);
 
         var pathIdx = 0;
+        var maxPathsToTry = Math.min(paths.length, 20);
+        var failedServers = {};
         function tryNextPath() {
-            if (pathIdx >= paths.length) {
+            if (pathIdx >= maxPathsToTry) {
                 window[cfg.flag] = false;
-                console.log('[COR3 Helper] Path-through: all ' + paths.length + ' path(s) exhausted for ' + label);
+                console.log('[COR3 Helper] Path-through: all ' + maxPathsToTry + ' viable path(s) exhausted for ' + label);
                 __cor3PostUnreachable(marketType, null);
                 return;
             }
@@ -308,13 +315,19 @@ function __cor3MarketPathThroughRetry(marketType) {
             pathIdx++;
             // Intermediates = all except the last node (the target itself)
             var intermediates = currentPath.length > 1 ? currentPath.slice(0, currentPath.length - 1) : [];
+            for (var fi = 0; fi < intermediates.length; fi++) {
+                if (failedServers[intermediates[fi].id]) {
+                    tryNextPath();
+                    return;
+                }
+            }
             if (intermediates.length === 0) {
                 // Path has no intermediates to hack — retry endpoint directly
                 retryTargetEndpoint();
                 return;
             }
             var pathNames = currentPath.map(function (s) { return s.name; }).join(' → ');
-            console.log('[COR3 Helper] Path-through: trying path ' + pathIdx + '/' + paths.length + ': ' + pathNames);
+            console.log('[COR3 Helper] Path-through: trying path ' + pathIdx + '/' + maxPathsToTry + ': ' + pathNames);
 
             var stepIdx = 0;
             function nextStep() {
@@ -347,8 +360,15 @@ function __cor3MarketPathThroughRetry(marketType) {
                             return;
                         }
                         __cor3EnsureServerAccess(server.id, server.name).then(function () {
-                            setTimeout(nextStep, 500);
+                            setTimeout(nextStep, 200);
                         }).catch(function (e) {
+                            failedServers[server.id] = true;
+                            if (e && e.message && e.message.indexOf('sai-no-hack-software') >= 0) {
+                                console.log('[COR3 Helper] Path-through: no hack software equipped (' + server.name + ') — aborting ' + label + ' pathing');
+                                window[cfg.flag] = false;
+                                __cor3PostUnreachable(marketType, null);
+                                return;
+                            }
                             console.log('[COR3 Helper] Path-through: ' + server.name + ' access failed — ' + e.message + ' — trying next path');
                             tryNextPath();
                         });

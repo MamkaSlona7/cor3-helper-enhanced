@@ -1,7 +1,7 @@
 // Entry point for auto-valuable-seller.
 // Thin listener that dispatches to search, seller, and maintenance modes.
 
-import { log, running, setRunning, setMode, signalDone } from './state.js';
+import { log, running, setRunning, setForceMaintenanceRunning, _forceMaintenanceRunning, setMode, signalDone } from './state.js';
 import { runSearch } from './search-mode.js';
 import { runSeller } from './seller-mode.js';
 import { forceMaintenanceBatch } from './maintenance.js';
@@ -38,8 +38,17 @@ window.addEventListener('message', function (event) {
     }
 
     if (event.data && event.data.type === 'COR3_VALUABLE_STOP') {
-        if (running) {
+        if (running || _forceMaintenanceRunning) {
             log('Stopping...', 'warn');
+            setRunning(false);
+            setForceMaintenanceRunning(false);
+        }
+    }
+
+    if (event.data && event.data.type === 'COR3_VALUABLE_FORCE_MAINT_STOP') {
+        if (_forceMaintenanceRunning || running) {
+            log('\ud83d\uded1 Force maintenance cancelled by user', 'warn');
+            setForceMaintenanceRunning(false);
             setRunning(false);
         }
     }

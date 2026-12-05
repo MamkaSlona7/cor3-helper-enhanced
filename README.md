@@ -8,6 +8,26 @@ This extension is in no way affiliated with, partnered with, or endorsed by cor3
 
 The use of automation tools may be detectable by the site's developers and could put your account at risk. Always make sure you understand what a particular feature does before enabling it. The developers of this extension assume no liability for any consequences that may arise from your use of its features.
 
+## Fork Enhancements & Fixes (EN / RU)
+
+### English
+- **DP-Optimal Decrypt Solver (`decrypt-solver.js`)**: Replaced heuristic minimax with a precomputed exact DP decision tree (`OPTIMAL_DECISION_TREE`, 55/81 = 67.9% win rate within 4 guesses) and restored field navigation verification/retries.
+- **Simple Decrypt RU/EN Support (`simple-decrypt-solver.js`)**: Added text-based fallbacks for Russian (`Простой дешифратор` / `Дешифровать`) and English UI elements, reliable `btn.click()`, and progress retry polling.
+- **Daily Hack RU/EN Support (`daily-hack-solver.js`)**: Fixed Russian/English puzzle detection, `Start Task` ordering, and log stabilization.
+- **Smarter Hardware Loadout Resolver (`loadout-resolver.js`)**: Added `hwScore` tie-breaker, descending PSU sorting, and eliminated `JSON.parse(JSON.stringify(...))` deep-clone overhead in `findBestHardware`.
+- **Manual-Only Auto Jobs & Market Refresh (`auto-finish-jobs.js`, `auto-refresh.js`)**: Disabled automatic background `Auto Finish All` alarm scheduling so jobs run only when manually started; gated `checkAutoRefresh` behind `autoUpdateMarkets`.
+- **No Page-Load Server Cycling (`market-requests.js`, `expeditions.js`)**: Skips dynamic path-through server hacking during initial page load (`__cor3InitialFetchInProgress`), caches failed intermediate servers, caps path retries, and aborts immediately on `sai-no-hack-software`.
+- **Maintenance UI Controls (`auto-valuable-seller-ui.js`, `maintenance.js`)**: Added **Select all / Deselect all** button and **Cancel forcing** button to stop or reset stuck batch server-forcing state.
+
+### Русский
+- **Оптимальный решатель `Decrypt` (`decrypt-solver.js`)**: эвристический минимакс заменён на предрассчитанное точное DP-дерево решений (`55/81 = 67.9%` побед за 4 хода), восстановлена проверка и повтор навигации по полям.
+- **Поддержка русской локализации в `Simple Decrypt` (`simple-decrypt-solver.js`)**: добавлен резервный поиск окна и кнопки по тексту (`Простой дешифратор` / `Дешифровать`), надёжный `btn.click()` и повтор нажатия при `0%`.
+- **Поддержка русской локализации в `Daily Hack` (`daily-hack-solver.js`)**: исправлено определение типа головоломки на EN/RU, порядок нажатия `Start Task` и стабилизация логов.
+- **Умный подбор железа (`loadout-resolver.js`)**: добавлен тай-брейкер `hwScore`, сортировка БП по убыванию и убрано лишнее глубокое клонирование в `findBestHardware`.
+- **Запуск работ только вручную (`auto-finish-jobs.js`, `auto-refresh.js`)**: отключён фоновый автозапуск `Auto Finish All` по таймеру, а `checkAutoRefresh` привязан к `autoUpdateMarkets`.
+- **Отключение перебора серверов при загрузке страницы (`market-requests.js`, `expeditions.js`)**: во время начальной загрузки (`__cor3InitialFetchInProgress`) проброс маршрутов пропускается; при отсутствии софта взлома (`sai-no-hack-software`) перебор прерывается сразу, добавлено кэширование неудачных узлов.
+- **Управление перегрузкой серверов (`auto-valuable-seller-ui.js`, `maintenance.js`)**: добавлены кнопки **Select all / Deselect all** и **Cancel forcing** для отмены/сброса зависшей перегрузки серверов.
+
 ## Features
 
 - **Theme Support** — Multiple color themes to match your preference, including an "Original" theme matching the game's native UI colors

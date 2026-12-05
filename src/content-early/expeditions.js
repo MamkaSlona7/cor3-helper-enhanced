@@ -338,6 +338,14 @@ window.__cor3RequestUsolMercenaries = function (callback) {
     }
 
     function startPathThroughThenRetry() {
+        if (window.__cor3InitialFetchInProgress) {
+            console.log('[COR3 Helper] USOL merc: endpoint unreachable — skipping dynamic path-through during initial page load');
+            window.__cor3UsolMercFetchInProgress = false;
+            usolMercAbort = null;
+            __cor3PostUnreachable('usol', null);
+            if (callback) callback();
+            return;
+        }
         console.log('[COR3 Helper] USOL merc: endpoint unreachable — starting dynamic path-through');
         __cor3FetchMapData().then(function (mapData) {
             if (aborted) return;
@@ -360,10 +368,12 @@ window.__cor3RequestUsolMercenaries = function (callback) {
             }
             console.log('[COR3 Helper] USOL merc path-through: found ' + paths.length + ' path(s)');
             var pathIdx = 0;
+            var maxUsolPaths = Math.min(paths.length, 15);
+            var usolFailedServers = {};
             function tryNextPath() {
                 if (aborted) return;
-                if (pathIdx >= paths.length) {
-                    console.log('[COR3 Helper] USOL merc path-through: all paths exhausted');
+                if (pathIdx >= maxUsolPaths) {
+                    console.log('[COR3 Helper] USOL merc path-through: all viable paths exhausted');
                     window.__cor3UsolMercFetchInProgress = false;
                     usolMercAbort = null;
                     __cor3PostUnreachable('usol', null);
@@ -373,9 +383,15 @@ window.__cor3RequestUsolMercenaries = function (callback) {
                 var currentPath = paths[pathIdx];
                 pathIdx++;
                 var intermediates = currentPath.length > 1 ? currentPath.slice(0, currentPath.length - 1) : [];
+                for (var fi = 0; fi < intermediates.length; fi++) {
+                    if (usolFailedServers[intermediates[fi].id]) {
+                        tryNextPath();
+                        return;
+                    }
+                }
                 if (intermediates.length === 0) { retryEndpoint(); return; }
                 var pathNames = currentPath.map(function (s) { return s.name; }).join(' → ');
-                console.log('[COR3 Helper] USOL merc path-through: trying path ' + pathIdx + '/' + paths.length + ': ' + pathNames);
+                console.log('[COR3 Helper] USOL merc path-through: trying path ' + pathIdx + '/' + maxUsolPaths + ': ' + pathNames);
                 var stepIdx = 0;
                 function nextStep() {
                     if (aborted) return;
@@ -393,15 +409,33 @@ window.__cor3RequestUsolMercenaries = function (callback) {
                         }
                         __cor3EnsureServerAccess(server.id, server.name).then(function () {
                             if (aborted) return;
-                            setTimeout(nextStep, 500);
-                        }).catch(function () {
+                            setTimeout(nextStep, 200);
+                        }).catch(function (e) {
+                            usolFailedServers[server.id] = true;
+                            if (e && e.message && e.message.indexOf('sai-no-hack-software') >= 0) {
+                                console.log('[COR3 Helper] USOL merc path-through: no hack software equipped (' + server.name + ') — aborting');
+                                window.__cor3UsolMercFetchInProgress = false;
+                                usolMercAbort = null;
+                                __cor3PostUnreachable('usol', null);
+                                if (callback) callback();
+                                return;
+                            }
                             tryNextPath();
                         });
                     }).catch(function () {
                         __cor3EnsureServerAccess(server.id, server.name).then(function () {
                             if (aborted) return;
-                            setTimeout(nextStep, 500);
-                        }).catch(function () {
+                            setTimeout(nextStep, 200);
+                        }).catch(function (e) {
+                            usolFailedServers[server.id] = true;
+                            if (e && e.message && e.message.indexOf('sai-no-hack-software') >= 0) {
+                                console.log('[COR3 Helper] USOL merc path-through: no hack software equipped (' + server.name + ') — aborting');
+                                window.__cor3UsolMercFetchInProgress = false;
+                                usolMercAbort = null;
+                                __cor3PostUnreachable('usol', null);
+                                if (callback) callback();
+                                return;
+                            }
                             tryNextPath();
                         });
                     });

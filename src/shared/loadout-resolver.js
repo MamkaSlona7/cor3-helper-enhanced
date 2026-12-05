@@ -187,8 +187,28 @@ export function findBestHardware(loadout, softwareIds) {
         if (byCat[cat]) byCat[cat].push(owned[i]);
     }
     if (byCat.CPU.length === 0 || byCat.GPU.length === 0 || byCat.RAM.length === 0 || byCat.PSU.length === 0) return null;
+    byCat.PSU.sort(function (a, b) {
+        return ((b.specs && b.specs.psuPower) || 0) - ((a.specs && a.specs.psuPower) || 0);
+    });
+    function getHwScore(hw) {
+        var c = hw.cpu && hw.cpu.specs || {};
+        var g = hw.gpu && hw.gpu.specs || {};
+        var r = hw.ram && hw.ram.specs || {};
+        var p = hw.psu && hw.psu.specs || {};
+        return (c.cpuFrequency || 0) + (c.cpuCores || 0) * 100 +
+            (g.gpuPower || 0) + (g.gpuMemory || 0) * 100 +
+            (r.ramFrequency || 0) + (r.ramMemory || 0) * 100 +
+            (p.psuPower || 0) * 0.1;
+    }
     var bestHw = null;
     var bestPower = -1;
+    var bestRatioSum = -1;
+    var bestHwScore = -1;
+    var testLoadout = {
+        ownedHardware: loadout.ownedHardware,
+        ownedSoftware: loadout.ownedSoftware,
+        equippedHardware: null
+    };
     for (var ci = 0; ci < byCat.CPU.length; ci++) {
         for (var gi = 0; gi < byCat.GPU.length; gi++) {
             var psuNeed = (byCat.CPU[ci].specs.cpuConsuming || 0) + (byCat.GPU[gi].specs.gpuConsuming || 0);
@@ -196,17 +216,22 @@ export function findBestHardware(loadout, softwareIds) {
                 if ((byCat.PSU[pi].specs.psuPower || 0) < psuNeed) continue;
                 for (var rmi = 0; rmi < byCat.RAM.length; rmi++) {
                     var testHw = { cpu: byCat.CPU[ci], gpu: byCat.GPU[gi], ram: byCat.RAM[rmi], psu: byCat.PSU[pi] };
-                    var testLoadout = JSON.parse(JSON.stringify(loadout));
                     testLoadout.equippedHardware = testHw;
                     var analysis = calculateAnalysis(testLoadout, softwareIds);
                     if (!analysis.canBoot) continue;
                     var totalPower = 0;
+                    var ratioSum = 0;
                     for (var swId in analysis.swAnalysis) {
+                        ratioSum += analysis.swAnalysis[swId].ratio || 0;
                         var ab = analysis.swAnalysis[swId].abilities;
                         for (var ai = 0; ai < ab.length; ai++) totalPower += ab[ai].computedPower;
                     }
-                    if (totalPower > bestPower) {
+                    var hwScore = getHwScore(testHw);
+                    if (totalPower > bestPower ||
+                        (totalPower === bestPower && (ratioSum > bestRatioSum || (ratioSum === bestRatioSum && hwScore > bestHwScore)))) {
                         bestPower = totalPower;
+                        bestRatioSum = ratioSum;
+                        bestHwScore = hwScore;
                         bestHw = testHw;
                     }
                 }
