@@ -623,8 +623,9 @@ export function handleWsMessage(rawData, socket) {
 
     // Handle expedition update events for listening-based updates
     if (eventName === 'expeditions' && payload && payload.event && payload.event.action === 'update') {
-        console.log('[COR3 Helper] Expedition update event detected - data will flow through existing handlers');
-        return;
+        if (!payload.data || (!Array.isArray(payload.data) && !payload.data.id)) {
+            return;
+        }
     }
 
     // We're interested in "expeditions" responses that contain expedition data

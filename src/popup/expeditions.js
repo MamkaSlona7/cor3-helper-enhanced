@@ -436,6 +436,7 @@ export async function requestExpeditions() {
             if (loaded) return;
             loaded = true;
             await loadExpeditions();
+            refreshAllTimestamps();
         }
     }, 300);
     setTimeout(() => {
@@ -444,6 +445,7 @@ export async function requestExpeditions() {
             loaded = true;
             expeditionInfoContainer.replaceChildren(noDataMsg('No active expeditions.'));
             decisionsContainer.replaceChildren(noDataMsg('No pending decisions found.'));
+            refreshAllTimestamps();
         }
-    }, 5000);
+    }, 10000);
 }

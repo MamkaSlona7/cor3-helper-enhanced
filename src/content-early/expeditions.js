@@ -52,7 +52,7 @@ window.__cor3RequestExpeditions = function () {
                 var msg = '42["event",{"event":{"name":"expeditions","action":"get.active"}}]';
                 wsSend(msg);
             }
-        }, 2000);
+        }, 300);
     });
     return true;
 };
