@@ -5,7 +5,14 @@
 import { humanDelay, createSendCmd, createDelay, createWaitForEvent, createLogger } from '../shared/ws-utils.js';
 import { createWaitForHackToBeDone, ensureDecryptSolverEnabled, ensureIceWallSolverEnabled, ensureSimpleDecryptSolverEnabled } from '../shared/hack-utils.js';
 import { MARKET_SELL_ORDER as SHARED_MARKET_SELL_ORDER } from '../shared/server-constants.js';
-import { FALLBACK_PATH_MAP, FALLBACK_SERVER_PRIORITY } from '../shared/server-map.js';
+import { ServerMap, FALLBACK_PATH_MAP, FALLBACK_SERVER_PRIORITY } from '../shared/server-map.js';
+
+export var serverMap = new ServerMap();
+window.addEventListener('message', function (evt) {
+    if (evt.data && evt.data.type === 'COR3_WS_MAP_DATA' && evt.data.servers) {
+        serverMap.update({ servers: evt.data.servers, connections: evt.data.connections || [] });
+    }
+});
 
 // ---- Running / abort state ----
 export var running = false;
@@ -79,12 +86,7 @@ export function getServerName(serverId) {
 
 // Get path length for a server by ID (used for sorting furthest-first)
 export function getServerPathLength(serverId) {
-    for (var sName in SERVER_PATH_MAP) {
-        var p = SERVER_PATH_MAP[sName];
-        var last = p[p.length - 1];
-        if (last.id === serverId) return p.length;
-    }
-    return 0;
+    return serverMap.getPathLength(serverId);
 }
 
 // UI update helpers

@@ -3,6 +3,7 @@
 import {
     log, delay, sendCmd, waitForEvent, humanDelay,
     running, setRunning,
+    serverMap,
     setCachedMapData, _cachedMapData,
     _forceMaintenanceRunning, setForceMaintenanceRunning,
     getServerName, getServerPathLength,
@@ -59,6 +60,12 @@ export async function forceMaintenanceBatch(servers) {
     setForceMaintenanceRunning(true);
     setRunning(true);
 
+    if (!serverMap.isReady()) {
+        sendCmd('get.map', {});
+        try {
+            await waitForEvent('COR3_WS_MAP_DATA', 5000);
+        } catch (e) {}
+    }
     servers.sort(function (a, b) { return getServerPathLength(b.id) - getServerPathLength(a.id); });
     var serverIds = servers.map(function (s) { return s.id; });
     log('\ud83d\udd27 Batch force maintenance: ' + servers.length + ' server(s) \u2014 order: ' + servers.map(function (s) { return s.name; }).join(', '));
