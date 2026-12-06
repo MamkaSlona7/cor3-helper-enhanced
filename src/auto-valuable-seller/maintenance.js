@@ -10,7 +10,7 @@ import {
     updateMaintenanceUI
 } from './state.js';
 
-import { setEndpoint, checkPathMaintenance } from './server-access.js';
+import { setEndpoint, ensureServerAccess, checkPathMaintenance } from './server-access.js';
 import { ensureSearchOnlyLoadout } from './loadout.js';
 
 // ---- Fetch maintenance data and update UI ----
@@ -104,17 +104,28 @@ export async function forceMaintenanceBatch(servers) {
                     var timer = setTimeout(function () {
                         if (done) return;
                         done = true;
+                        clearInterval(abortCheck);
                         window.removeEventListener('message', onMsg);
                         resolve('timeout');
                     }, 15000);
+                    var abortCheck = setInterval(function () {
+                        if (!running || !_forceMaintenanceRunning) {
+                            if (done) return;
+                            done = true;
+                            clearTimeout(timer);
+                            clearInterval(abortCheck);
+                            window.removeEventListener('message', onMsg);
+                            resolve('aborted');
+                        }
+                    }, 250);
                     function onMsg(evt) {
                         if (done) return;
                         if (evt.data && evt.data.type === 'COR3_WS_MAINTENANCE_STARTED') {
-                            done = true; clearTimeout(timer);
+                            done = true; clearTimeout(timer); clearInterval(abortCheck);
                             window.removeEventListener('message', onMsg);
                             resolve('maintenance');
                         } else if (evt.data && evt.data.type === 'COR3_VALUABLE_FILE_SEARCH') {
-                            done = true; clearTimeout(timer);
+                            done = true; clearTimeout(timer); clearInterval(abortCheck);
                             window.removeEventListener('message', onMsg);
                             var errMsg = evt.data.error && evt.data.error.message;
                             if (errMsg === 'sai-access-denied') {
@@ -126,6 +137,7 @@ export async function forceMaintenanceBatch(servers) {
                     }
                     window.addEventListener('message', onMsg);
                 });
+                if (searchResult === 'aborted') { break; }
                 if (searchResult === 'maintenance') { maintStarted = true; break; }
                 if (searchResult === 'access-denied') {
                     setCachedMapData(null);
@@ -138,8 +150,8 @@ export async function forceMaintenanceBatch(servers) {
                             maintStarted = true;
                             break;
                         }
-                        var reachOk = await setEndpoint(srv.id);
-                        if (!reachOk) {
+                        var accessOk = await ensureServerAccess(srv.id);
+                        if (!accessOk) {
                             var pathBlock = await checkPathMaintenance(getServerName(srv.id));
                             if (pathBlock.blocked) {
                                 var bMins = Math.ceil(pathBlock.remainingMs / 60000);
@@ -147,13 +159,15 @@ export async function forceMaintenanceBatch(servers) {
                                 failed.push(srv.name + ' (blocked by ' + pathBlock.blockerName + ')');
                                 break;
                             }
-                            log('\ud83d\udd27 Batch [' + (i + 1) + '/' + servers.length + ']: cannot reach ' + srv.name + ' \u2014 path-through failed', 'error');
-                            failed.push(srv.name + ' (unreachable)');
+                            log('\ud83d\udd27 Batch [' + (i + 1) + '/' + servers.length + ']: cannot access ' + srv.name + ' \u2014 skipping', 'error');
+                            failed.push(srv.name + ' (no access)');
                             break;
                         }
+                        await ensureSearchOnlyLoadout(srv.id);
                         await delay(humanDelay());
                     } catch (e) {
-                        log('\ud83d\udd27 Batch: map check failed for ' + srv.name + ' \u2014 retrying...', 'warn');
+                        log('\ud83d\udd27 Batch: access check failed for ' + srv.name + ' \u2014 ' + e.message, 'warn');
+                        break;
                     }
                     continue;
                 }

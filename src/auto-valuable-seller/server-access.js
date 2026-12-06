@@ -5,6 +5,7 @@
 import {
     sendCmd, delay, waitForEvent, log, humanDelay,
     running,
+    serverMap,
     _cachedMapData, setCachedMapData,
     _loginStatusCache, LOGIN_STATUS_CACHE_TTL,
     SERVER_PATH_MAP,
@@ -18,6 +19,9 @@ import { isHackMinigameOpen } from '../shared/hack-utils.js';
 // ---- Maintenance check ----
 
 export async function checkPathMaintenance(serverName) {
+    if (serverMap.isReady()) {
+        return serverMap.checkPathMaintenance(serverName);
+    }
     var path = SERVER_PATH_MAP[serverName];
     if (!path || path.length === 0) return { blocked: false };
     var mapData = _cachedMapData;
@@ -84,6 +88,10 @@ export { _sendSetEndpoint };
 // ---- Find path map entry for server name ----
 
 function getPathForServerName(serverName) {
+    if (serverMap.isReady()) {
+        var dynPath = serverMap.findBestReachablePath(serverName) || serverMap.getShortestPathByName(serverName);
+        if (dynPath && dynPath.length > 0) return dynPath;
+    }
     var path = SERVER_PATH_MAP[serverName];
     if (path && path.length > 0) return path;
     return null;
@@ -358,7 +366,7 @@ export async function ensureServerAccess(serverId) {
     log('Ensuring access to ' + name);
 
     // Check maintenance
-    if (SERVER_PATH_MAP[name]) {
+    if (serverMap.isReady() || SERVER_PATH_MAP[name]) {
         var maint = await checkPathMaintenance(name);
         if (maint.blocked) {
             log('\u26a0\ufe0f ' + name + ' unreachable \u2014 ' + maint.blockerName + ' in maintenance', 'warn');
