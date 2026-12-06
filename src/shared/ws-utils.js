@@ -33,36 +33,38 @@ var _safeTimeouts = {};
 
 export function safeTimeout(fn, ms) {
     var id = ++_safeTimeoutId;
-    var target = Date.now() + ms;
-    _safeTimeouts[id] = true;
-    function tick() {
+    var timerId = setTimeout(function () {
         if (!_safeTimeouts[id]) return;
-        if (Date.now() >= target) { delete _safeTimeouts[id]; fn(); return; }
-        var rem = target - Date.now();
-        if (rem > 200) { setTimeout(function () { nextTick(tick); }, Math.min(rem - 50, 1000)); }
-        else { nextTick(tick); }
-    }
-    nextTick(tick);
+        delete _safeTimeouts[id];
+        fn();
+    }, Math.max(0, ms || 0));
+    _safeTimeouts[id] = timerId;
     return id;
 }
 
-export function safeClearTimeout(id) { delete _safeTimeouts[id]; }
+export function safeClearTimeout(id) {
+    var timerId = _safeTimeouts[id];
+    if (timerId) {
+        clearTimeout(timerId);
+        delete _safeTimeouts[id];
+    }
+}
 
 export function createDelay(abortFlagFn) {
     return function delay(ms) {
         return new Promise(function (resolve, reject) {
-            var target = Date.now() + ms;
+            if (abortFlagFn && abortFlagFn()) { reject(new Error('Aborted')); return; }
+            var target = Date.now() + (ms || 0);
+            var timerId = null;
             function check() {
                 if (abortFlagFn && abortFlagFn()) { reject(new Error('Aborted')); return; }
-                if (Date.now() >= target) { resolve(); return; }
                 var remaining = target - Date.now();
-                if (remaining > 200) {
-                    setTimeout(function () { nextTick(check); }, Math.min(remaining - 50, 1000));
-                } else {
-                    nextTick(check);
-                }
+                if (remaining <= 0) { resolve(); return; }
+                timerId = setTimeout(check, Math.min(remaining, 500));
             }
-            nextTick(check);
+            var initialRem = target - Date.now();
+            if (initialRem <= 0) { resolve(); return; }
+            timerId = setTimeout(check, Math.min(initialRem, 500));
         });
     };
 }
@@ -71,13 +73,19 @@ export function createWaitForEvent(abortFlagFn) {
     return function waitForEvent(eventType, timeoutMs) {
         timeoutMs = timeoutMs || 15000;
         return new Promise(function (resolve, reject) {
+            if (abortFlagFn && abortFlagFn()) { reject(new Error('Aborted')); return; }
             var done = false;
             var deadline = Date.now() + timeoutMs;
+            var pollTimer = null;
+            function cleanup() {
+                window.removeEventListener('message', handler);
+                if (pollTimer) { clearTimeout(pollTimer); pollTimer = null; }
+            }
             function handler(evt) {
                 if (evt.data && evt.data.type === eventType) {
                     if (done) return;
                     done = true;
-                    window.removeEventListener('message', handler);
+                    cleanup();
                     resolve(evt.data);
                 }
             }
@@ -86,24 +94,20 @@ export function createWaitForEvent(abortFlagFn) {
                 if (done) return;
                 if (abortFlagFn && abortFlagFn()) {
                     done = true;
-                    window.removeEventListener('message', handler);
+                    cleanup();
                     reject(new Error('Aborted'));
                     return;
                 }
-                if (Date.now() >= deadline) {
+                var remaining = deadline - Date.now();
+                if (remaining <= 0) {
                     done = true;
-                    window.removeEventListener('message', handler);
+                    cleanup();
                     reject(new Error('Timeout waiting for ' + eventType));
                     return;
                 }
-                var remaining = deadline - Date.now();
-                if (remaining > 200) {
-                    setTimeout(function () { nextTick(checkTimeout); }, Math.min(remaining - 50, 1000));
-                } else {
-                    nextTick(checkTimeout);
-                }
+                pollTimer = setTimeout(checkTimeout, Math.min(remaining, 250));
             }
-            nextTick(checkTimeout);
+            pollTimer = setTimeout(checkTimeout, Math.min(timeoutMs, 250));
         });
     };
 }

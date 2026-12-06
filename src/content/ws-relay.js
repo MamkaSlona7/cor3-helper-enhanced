@@ -124,8 +124,8 @@ export function setupWsRelay() {
         if (event.data && event.data.type === 'COR3_BEARER_TOKEN') {
             chrome.storage.local.get('bearerToken', (prev) => {
                 const isNew = !prev.bearerToken || prev.bearerToken !== event.data.token;
-                chrome.storage.local.set({ bearerToken: event.data.token });
                 if (isNew) {
+                    chrome.storage.local.set({ bearerToken: event.data.token });
                     fetch('https://svc-corie.cor3.gg/api/user-daily-claim', {
                         headers: { 'Authorization': event.data.token }
                     })
@@ -164,11 +164,15 @@ export function setupWsRelay() {
             chrome.storage.local.set({ usolMercenariesData: event.data.data, usolMercenariesUpdatedAt: now });
         }
         if (event.data && event.data.type === 'COR3_WS_MERC_CONFIGURE' && event.data.mercenaryId) {
-            chrome.storage.local.get('mercConfigData', (result) => {
-                const configs = result.mercConfigData || {};
-                configs[event.data.mercenaryId] = event.data.data;
-                chrome.storage.local.set({ mercConfigData: configs, mercConfigUpdatedAt: now });
-            });
+            var _mercCfgId = event.data.mercenaryId;
+            var _mercCfgVal = event.data.data;
+            window.__cor3MercConfigChain = (window.__cor3MercConfigChain || Promise.resolve()).then(() => new Promise((resolve) => {
+                chrome.storage.local.get('mercConfigData', (result) => {
+                    const configs = result.mercConfigData || {};
+                    configs[_mercCfgId] = _mercCfgVal;
+                    chrome.storage.local.set({ mercConfigData: configs, mercConfigUpdatedAt: Date.now() }, resolve);
+                });
+            }));
         }
         // Auto-send Phase 1: CORE mercs done → fetch USOL mercs
         if (event.data && event.data.type === 'COR3_CORE_MERCS_DONE' && autoSendAwaitingUsolMercs) {
@@ -390,6 +394,7 @@ export function setupWsRelay() {
             }
         }
         if (event.data && event.data.type === 'COR3_WS_STASH_FULL') {
+            if (!autoSendInProgress) return;
             setAutoSendCollectRetries(autoSendCollectRetries + 1);
             console.log('[COR3 Helper] Stash full error detected (attempt', autoSendCollectRetries, '/', MAX_COLLECT_RETRIES, ')');
             if (autoSendCollectRetries > MAX_COLLECT_RETRIES) {
@@ -427,6 +432,7 @@ export function setupWsRelay() {
             });
         }
         if (event.data && event.data.type === 'COR3_WS_INSUFFICIENT_CREDITS') {
+            if (!autoSendInProgress) return;
             console.log('[COR3 Helper] Insufficient credits for expedition launch, disabling auto-send mercenary');
             chrome.storage.sync.get('autoSendMerc', (settings) => {
                 if (settings.autoSendMerc) {
@@ -452,6 +458,7 @@ export function setupWsRelay() {
             setAutoSendExpeditionId(null);
         }
         if (event.data && event.data.type === 'COR3_WS_COLLECT_INSUFFICIENT_CREDITS') {
+            if (!autoSendInProgress) return;
             console.log('[COR3 Helper] Insufficient credits for collect.all, disabling auto-send mercenary');
             chrome.storage.sync.get('autoSendMerc', (settings) => {
                 if (settings.autoSendMerc) {
@@ -505,6 +512,7 @@ export function setupWsRelay() {
             }
         }
         if (event.data && event.data.type === 'COR3_WS_MERC_NOT_AVAILABLE') {
+            if (!autoSendInProgress) return;
             setAutoSendMercRetryCount(_autoSendMercRetryCount + 1);
             if (_autoSendMercRetryCount <= MAX_MERC_RETRIES) {
                 console.log('[COR3 Helper] Auto-send: Mercenary not available — retry ' + _autoSendMercRetryCount + '/' + MAX_MERC_RETRIES + ', refreshing merc data...');

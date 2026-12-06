@@ -19,7 +19,11 @@ export function decodeBinaryMsg(raw, cb) {
         return;
     }
     try {
-        var u8 = (raw instanceof ArrayBuffer) ? new Uint8Array(raw) : raw;
+        var u8 = (raw instanceof ArrayBuffer)
+            ? new Uint8Array(raw)
+            : (ArrayBuffer.isView(raw) && !(raw instanceof Uint8Array))
+                ? new Uint8Array(raw.buffer, raw.byteOffset, raw.byteLength)
+                : raw;
         var pkt = codec.decode(u8);
         cb(codec.packetToString(pkt));
     } catch (e) { cb(null); }
@@ -120,20 +124,20 @@ export function installWebSocketProxy(handleWsMessage) {
                     }
                 });
 
-                // Auto-fetch all data when WS connects (page load/reload)
-                ws.addEventListener('open', function () {
-                    console.log('[COR3 Helper] WS connected — scheduling initial data fetch');
-                    // Wait for connection to stabilize, then fetch all data
-                    setTimeout(function () {
-                        // Clear pending retry ops — initial fetch covers expeditions, stash, dailyOps
-                        if (tokenExpiredFlag || pendingRetryOps.length > 0) {
-                            console.log('[COR3 Helper] Clearing pending retries (initial fetch will cover them):', pendingRetryOps.join(', '));
-                            setPendingRetryOps([]);
-                            setTokenExpiredFlag(false);
-                        }
-                        window.__cor3InitialFetch && window.__cor3InitialFetch();
-                    }, 3000);
-                });
+                // Auto-fetch all data when main game WS connects (ignore minigame sockets)
+                if (!isMinigameSocket) {
+                    ws.addEventListener('open', function () {
+                        console.log('[COR3 Helper] WS connected — scheduling initial data fetch');
+                        setTimeout(function () {
+                            if (tokenExpiredFlag || pendingRetryOps.length > 0) {
+                                console.log('[COR3 Helper] Clearing pending retries (initial fetch will cover them):', pendingRetryOps.join(', '));
+                                setPendingRetryOps([]);
+                                setTokenExpiredFlag(false);
+                            }
+                            window.__cor3InitialFetch && window.__cor3InitialFetch();
+                        }, 3000);
+                    });
+                }
 
                 // Clean up closed sockets
                 ws.addEventListener('close', function () {
@@ -142,6 +146,9 @@ export function installWebSocketProxy(handleWsMessage) {
                     if (idx !== -1) trackedSockets.splice(idx, 1);
                     socketLastActivity.delete(ws);
                     if (getActiveSocket() === ws) setActiveSocket(null);
+                    if (!isMinigameSocket && trackedSockets.length === 0) {
+                        window.__cor3ClearJoinedRooms && window.__cor3ClearJoinedRooms();
+                    }
                     // Notify ICE Wall solver when its minigame WS closes
                     if (ws.__cor3IsMinigame && ws.__cor3Url && ws.__cor3Url.indexOf('ice-wall-break') !== -1) {
                         window.postMessage({ type: 'COR3_ICE_WALL_GAME_ENDED' }, '*');

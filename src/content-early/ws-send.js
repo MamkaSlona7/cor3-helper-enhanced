@@ -30,16 +30,15 @@ export function ceNextTick(fn) {
 }
 function scheduleFlush(delayMs) {
     if (wsSendFlushTimer) return;
-    if (delayMs <= 0) { ceNextTick(wsSendFlush); wsSendFlushTimer = true; return; }
-    var target = Date.now() + delayMs;
-    function tick() {
-        if (Date.now() >= target) { wsSendFlush(); return; }
-        var rem = target - Date.now();
-        if (rem > 200) { setTimeout(function () { ceNextTick(tick); }, Math.min(rem - 50, 500)); }
-        else { ceNextTick(tick); }
+    wsSendFlushTimer = setTimeout(wsSendFlush, Math.max(0, delayMs || 0));
+}
+
+export function clearWsSendQueue() {
+    wsSendQueue = [];
+    if (wsSendFlushTimer) {
+        clearTimeout(wsSendFlushTimer);
+        wsSendFlushTimer = null;
     }
-    wsSendFlushTimer = true;
-    ceNextTick(tick);
 }
 
 export function wsSendRaw(msg) {
@@ -103,24 +102,35 @@ function wsSendFlush() {
     }
 }
 
+function hasOpenSocket() {
+    var active = getActiveSocket();
+    if (active && active.readyState === OrigWebSocket.OPEN) return true;
+    for (var i = 0; i < trackedSockets.length; i++) {
+        if (trackedSockets[i].readyState === OrigWebSocket.OPEN) return true;
+    }
+    return false;
+}
+
 export function wsSend(msg) {
     var now = Date.now();
     var elapsed = now - wsSendLastTime;
     if (elapsed >= WS_THROTTLE_MS && wsSendQueue.length === 0) {
         // Can send immediately
-        wsSendRaw(msg);
-    } else {
-        // Queue and schedule flush
-        wsSendQueue.push(msg);
-        // Overflow protection: drop oldest messages if queue grows too large
-        if (wsSendQueue.length > WS_QUEUE_MAX) {
-            var dropped = wsSendQueue.length - WS_QUEUE_MAX;
-            wsSendQueue = wsSendQueue.slice(dropped);
-            console.log('[COR3 Helper] WS send queue overflow — dropped ' + dropped + ' oldest message(s)');
-        }
-        if (!wsSendFlushTimer) {
-            scheduleFlush(Math.max(0, WS_THROTTLE_MS - elapsed));
-        }
+        return wsSendRaw(msg);
+    }
+    if (!hasOpenSocket()) {
+        return false;
+    }
+    // Queue and schedule flush
+    wsSendQueue.push(msg);
+    // Overflow protection: drop oldest messages if queue grows too large
+    if (wsSendQueue.length > WS_QUEUE_MAX) {
+        var dropped = wsSendQueue.length - WS_QUEUE_MAX;
+        wsSendQueue = wsSendQueue.slice(dropped);
+        console.log('[COR3 Helper] WS send queue overflow — dropped ' + dropped + ' oldest message(s)');
+    }
+    if (!wsSendFlushTimer) {
+        scheduleFlush(Math.max(0, WS_THROTTLE_MS - elapsed));
     }
     return true;
 }
@@ -141,24 +151,19 @@ const joinedRooms = new Set();
 
 export function delay(ms) {
     return new Promise(function (resolve) {
-        var target = Date.now() + ms;
-        function check() {
-            if (Date.now() >= target) { resolve(); return; }
-            var remaining = target - Date.now();
-            if (remaining > 200) {
-                setTimeout(function () { ceNextTick(check); }, Math.min(remaining - 50, 500));
-            } else {
-                ceNextTick(check);
-            }
-        }
-        ceNextTick(check);
+        setTimeout(resolve, Math.max(0, ms || 0));
     });
 }
+
+export function clearJoinedRooms() {
+    joinedRooms.clear();
+}
+window.__cor3ClearJoinedRooms = clearJoinedRooms;
 
 // Send a leave-room message. Only sends if tracked as joined.
 export function leaveRoom(room) {
     if (!joinedRooms.has(room)) return false;
-    wsSend('42["leave-room",{"room":"' + room + '"}]');
+    wsSend('42["leave-room",' + JSON.stringify({ room: room }) + ']');
     joinedRooms.delete(room);
     return true;
 }

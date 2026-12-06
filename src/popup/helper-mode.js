@@ -20,7 +20,7 @@ export async function applyHelperMode(helper, mode) {
     const automationKeys = [
         'autoRefresh', 'autoJobSolverEnabled', 'autoFinishAllJobsEnabled',
         'autoJobsDebugConsoleEnabled', 'autoUpdateMarkets', 'decisionModifiers', 'autoSendMerc',
-        'autoSellCheapest'
+        'autoSellCheapest', 'autoValuableSellerEnabled'
     ];
 
     if (mode === 'update') {
@@ -28,31 +28,33 @@ export async function applyHelperMode(helper, mode) {
         let value = '';
         if (state.isHelper) {
             oldValues = await chrome.storage.sync.get(automationKeys);
-            chrome.storage.sync.set({ oldValues: oldValues });
+            await chrome.storage.sync.set({ oldValues: oldValues });
         } else {
-            oldValues = await chrome.storage.sync.get('oldValues');
+            const stored = await chrome.storage.sync.get('oldValues');
+            oldValues = (stored && stored.oldValues) || {};
         }
-        console.log(JSON.stringify(oldValues));
+        const pendingSets = {};
         automationKeys.forEach(key => {
             if (key === 'autoRefresh') {
                 disabledValue = {"dark_jobs":false,"home_jobs":false,"soyuz_jobs":false,"usol_jobs":false};
                 value = state.isHelper ? disabledValue : (oldValues[key] ?? disabledValue);
-                chrome.storage.sync.set({ [key]: value });
+                pendingSets[key] = value;
             } else if (key === 'autoSendMerc') {
                 disabledValue = {"autoChooseMerc":false,"autoChooseUsolFirst":false,"ignoreEliteMerc":false,"applyMercCostLimiter":false,"maxMercCost":15000,"disabledReason":null,"enabled":false,"mercenaryId":"","mercenaryName":""};
                 value = state.isHelper ? disabledValue : (oldValues[key] ?? disabledValue);
-                chrome.storage.sync.set({ [key]: value });
+                pendingSets[key] = value;
             } else if (key === 'decisionModifiers') {
                 let loot = oldValues[key] ? (oldValues[key]).loot : 1;
                 let risk = oldValues[key] ? (oldValues[key]).risk : -5;
                 disabledValue = {"autoChoose":false,"enabled":false,"getRidOfVeterans":false,"loot":loot,"noWaitAutoChoose":false,"risk":risk};
                 value = state.isHelper ? disabledValue : (oldValues[key] ?? disabledValue);
-                chrome.storage.sync.set({ [key]: value });
+                pendingSets[key] = value;
             } else {
                 value = state.isHelper ? false : (oldValues[key] ?? false);
-                chrome.storage.sync.set({ [key]: value });
+                pendingSets[key] = value;
             }
         });
+        await chrome.storage.sync.set(pendingSets);
 
         reRenderDecisions();
         loadMercenaries();
@@ -64,32 +66,36 @@ export async function applyHelperMode(helper, mode) {
             console.log("Couldn't find the related item on storage -> " + err);
         }
 
+        const ar = toggles.autoRefresh || {};
+        const dm = toggles.decisionModifiers || {};
+        const asm = toggles.autoSendMerc || {};
+
         // --- Update Toggles ---
 
         // Pinned Auto Refresh Timers
 
-        (document.getElementById('autoRefreshCore')).checked = !!toggles.autoRefresh.home_jobs ?? false;
-        (document.getElementById('autoRefreshDark')).checked = !!toggles.autoRefresh.dark_jobs ?? false;
-        (document.getElementById('autoRefreshSoyuz')).checked = !!toggles.autoRefresh.soyuz_jobs ?? false;
-        (document.getElementById('autoRefreshUsol')).checked = !!toggles.autoRefresh.usol_jobs ?? false;
+        document.getElementById('autoRefreshCore').checked = Boolean(ar.home_jobs);
+        document.getElementById('autoRefreshDark').checked = Boolean(ar.dark_jobs);
+        document.getElementById('autoRefreshSoyuz').checked = Boolean(ar.soyuz_jobs);
+        document.getElementById('autoRefreshUsol').checked = Boolean(ar.usol_jobs);
 
-        loadPinnedState()
+        loadPinnedState();
 
         // Auto Jobs and Auto Update Markets
 
-        (document.getElementById('autoJobSolverToggle')).checked = !!toggles.autoJobSolverEnabled ?? false;
-        (document.getElementById('autoJobSolverStatus')).textContent = !!toggles.autoJobSolverEnabled ? 'Active' : 'Off';
-        (document.getElementById('autoJobSolverStatus')).style.color = !!toggles.autoJobSolverEnabled ? 'var(--accent-green)' : 'var(--text-dim)';
-        (document.getElementById('autoUpdateMarketsToggle')).checked = !!toggles.autoUpdateMarkets ?? false;
-        (document.getElementById('autoUpdateMarketsStatus')).textContent = !!toggles.autoUpdateMarkets ? 'Active' : 'Off';
-        (document.getElementById('autoUpdateMarketsStatus')).style.color = !!toggles.autoUpdateMarkets ? 'var(--accent-green)' : 'var(--text-dim)';
+        document.getElementById('autoJobSolverToggle').checked = Boolean(toggles.autoJobSolverEnabled);
+        document.getElementById('autoJobSolverStatus').textContent = toggles.autoJobSolverEnabled ? 'Active' : 'Off';
+        document.getElementById('autoJobSolverStatus').style.color = toggles.autoJobSolverEnabled ? 'var(--accent-green)' : 'var(--text-dim)';
+        document.getElementById('autoUpdateMarketsToggle').checked = Boolean(toggles.autoUpdateMarkets);
+        document.getElementById('autoUpdateMarketsStatus').textContent = toggles.autoUpdateMarkets ? 'Active' : 'Off';
+        document.getElementById('autoUpdateMarketsStatus').style.color = toggles.autoUpdateMarkets ? 'var(--accent-green)' : 'var(--text-dim)';
 
-        (document.getElementById('autoJobSolverSection')).style.display = !!toggles.autoJobSolverEnabled ? '' : 'none';
+        document.getElementById('autoJobSolverSection').style.display = toggles.autoJobSolverEnabled ? '' : 'none';
 
-        (document.getElementById('autoFinishAllJobsToggle')).checked = !!toggles.autoFinishAllJobsEnabled ?? false;
-        (document.getElementById('autoJobsDebugToggle')).checked =  !!toggles.autoJobsDebugConsoleEnabled ?? false;
-        (document.getElementById('autoJobsDebugConsole')).style.display = !!toggles.autoJobsDebugConsoleEnabled ? '' : 'none';
-        if (!!toggles.autoJobsDebugConsoleEnabled) {
+        document.getElementById('autoFinishAllJobsToggle').checked = Boolean(toggles.autoFinishAllJobsEnabled);
+        document.getElementById('autoJobsDebugToggle').checked = Boolean(toggles.autoJobsDebugConsoleEnabled);
+        document.getElementById('autoJobsDebugConsole').style.display = toggles.autoJobsDebugConsoleEnabled ? '' : 'none';
+        if (toggles.autoJobsDebugConsoleEnabled) {
             renderDebugJobs();
             renderDebugLogs();
         }
@@ -98,18 +104,18 @@ export async function applyHelperMode(helper, mode) {
 
         // Auto Decisions and Auto Mercs
 
-        (document.getElementById('autoChooseCheckbox')).checked = !!toggles.decisionModifiers.autoChoose ?? false;
-        (document.getElementById('noWaitAutoChooseCheckbox')).checked = !!toggles.decisionModifiers.noWaitAutoChoose ?? false;
-        (document.getElementById('getRidOfVeteransToggle')).checked = !!toggles.decisionModifiers.getRidOfVeterans ?? false;
+        document.getElementById('autoChooseCheckbox').checked = Boolean(dm.autoChoose);
+        document.getElementById('noWaitAutoChooseCheckbox').checked = Boolean(dm.noWaitAutoChoose);
+        document.getElementById('getRidOfVeteransToggle').checked = Boolean(dm.getRidOfVeterans);
 
-        (document.getElementById('autoSendMercenaryToggle')).checked = !!toggles.autoSendMerc.enabled ?? false;
-        (document.getElementById('autoChooseMercToggle')).checked = !!toggles.autoSendMerc.autoChooseMerc ?? false;
-        (document.getElementById('autoChooseUsolFirstToggle')).checked = !!toggles.autoSendMerc.autoChooseUsolFirst ?? false;
-        (document.getElementById('ignoreEliteMercToggle')).checked = !!toggles.autoSendMerc.ignoreEliteMerc ?? false;
-        (document.getElementById('applyMercCostLimiterToggle')).checked = !!toggles.autoSendMerc.applyMercCostLimiter ?? false;
-        (document.getElementById('maxMercCostInput')).value = toggles.autoSendMerc.maxMercCost ?? 15000;
-        (document.getElementById('mercCostDisplayValue')).textContent = toggles.autoSendMerc.maxMercCost ?? 15000;
-        (document.getElementById('autoSellCheapestToggle')).checked = !!toggles.autoSellCheapest ?? false;
+        document.getElementById('autoSendMercenaryToggle').checked = Boolean(asm.enabled);
+        document.getElementById('autoChooseMercToggle').checked = Boolean(asm.autoChooseMerc);
+        document.getElementById('autoChooseUsolFirstToggle').checked = Boolean(asm.autoChooseUsolFirst);
+        document.getElementById('ignoreEliteMercToggle').checked = Boolean(asm.ignoreEliteMerc);
+        document.getElementById('applyMercCostLimiterToggle').checked = Boolean(asm.applyMercCostLimiter);
+        document.getElementById('maxMercCostInput').value = asm.maxMercCost ?? 15000;
+        document.getElementById('mercCostDisplayValue').textContent = asm.maxMercCost ?? 15000;
+        document.getElementById('autoSellCheapestToggle').checked = Boolean(toggles.autoSellCheapest);
 
     }
 

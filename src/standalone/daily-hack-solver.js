@@ -678,40 +678,47 @@
 
     async function run() {
         hlog('Solver started — full automation mode');
+        try {
+            for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+                if (window.__dailyHackAbort) {
+                    hlog('Solver aborted');
+                    return;
+                }
 
-        for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
-            if (window.__dailyHackAbort) break;
+                if (attempt > 1) {
+                    hlog(`Retry attempt ${attempt}/${MAX_ATTEMPTS} — closing windows and restarting...`, 'warn');
+                    await closeAppWindows(4);
+                    await sleep(2000);
+                    if (window.__dailyHackAbort) {
+                        hlog('Solver aborted');
+                        return;
+                    }
+                }
 
-            if (attempt > 1) {
-                hlog(`Retry attempt ${attempt}/${MAX_ATTEMPTS} — closing windows and restarting...`, 'warn');
-                await closeAppWindows(4);
-                await sleep(2000);
-                if (window.__dailyHackAbort) break;
+                const result = await attemptSolve();
+
+                if (result.abort || window.__dailyHackAbort) {
+                    hlog('Solver aborted');
+                    return;
+                }
+
+                if (result.success) {
+                    hlog('✅ Daily hack completed successfully!', 'success');
+                    window.postMessage({ type: 'COR3_DAILY_HACK_DISABLE_TOGGLE' }, '*');
+                    window.postMessage({ type: 'COR3_FETCH_DAILY_OPS' }, '*');
+                    return;
+                }
+
+                if (attempt < MAX_ATTEMPTS) {
+                    hlog(`Attempt ${attempt}/${MAX_ATTEMPTS} failed — will retry...`, 'warn');
+                }
             }
 
-            const result = await attemptSolve();
-
-            if (result.abort) {
-                hlog('Solver aborted');
-                break;
-            }
-
-            if (result.success) {
-                hlog('✅ Daily hack completed successfully!', 'success');
-                window.postMessage({ type: 'COR3_DAILY_HACK_DISABLE_TOGGLE' }, '*');
-                window.postMessage({ type: 'COR3_FETCH_DAILY_OPS' }, '*');
-                cleanup();
-                return;
-            }
-
-            if (attempt < MAX_ATTEMPTS) {
-                hlog(`Attempt ${attempt}/${MAX_ATTEMPTS} failed — will retry...`, 'warn');
-            }
+            hlog(`Daily hack failed after ${MAX_ATTEMPTS} attempts — disabling toggle`, 'error');
+            window.postMessage({ type: 'COR3_DAILY_HACK_DISABLE_TOGGLE' }, '*');
+        } finally {
+            cleanup();
         }
-
-        hlog(`Daily hack failed after ${MAX_ATTEMPTS} attempts — disabling toggle`, 'error');
-        window.postMessage({ type: 'COR3_DAILY_HACK_DISABLE_TOGGLE' }, '*');
-        cleanup();
     }
 
     function cleanup() {

@@ -7,12 +7,12 @@ import {
     running,
     setCachedMapData, clearDesktopToServerMap,
     _lastServersData, _fileAnalysisCache, _desktopToServerMap,
-    MARKET_SELL_ORDER, SERVER_PATH_MAP,
-    getServerName,
+    MARKET_SELL_ORDER,
+    getServerName, getServerPathLength,
     updateServersUI, updateDownloadsUI, signalDone
 } from './state.js';
 
-import { ensureServerAccess, _sendSetEndpoint } from './server-access.js';
+import { ensureServerAccess, setEndpoint } from './server-access.js';
 import { ensureSearchOnlyLoadout } from './loadout.js';
 import {
     getServerFiles, getServerLogs,
@@ -31,11 +31,7 @@ export async function runSeller(selectedServers, selectedDownloads) {
 
     // Sort selected servers furthest-first (longer path = further) to reduce maintenance risk
     selectedServers = selectedServers.slice().sort(function (a, b) {
-        var nameA = getServerName(a);
-        var nameB = getServerName(b);
-        var pathA = SERVER_PATH_MAP[nameA] || [];
-        var pathB = SERVER_PATH_MAP[nameB] || [];
-        return pathB.length - pathA.length;
+        return getServerPathLength(b) - getServerPathLength(a);
     });
 
     log('Selected: ' + selectedServers.length + ' server(s), ' + selectedDownloads.length + ' download(s) (processing furthest first)');
@@ -245,7 +241,7 @@ export async function runSeller(selectedServers, selectedDownloads) {
             // Set endpoint to market server before requesting sellable items (HOME is default, skip)
             if (market.serverId) {
                 log(market.name + ': setting endpoint to market server...');
-                var epOk = await _sendSetEndpoint(market.serverId);
+                var epOk = await setEndpoint(market.serverId);
                 if (!epOk) {
                     log(market.name + ': failed to set endpoint \u2014 skipping', 'warn');
                     continue;
@@ -255,6 +251,13 @@ export async function runSeller(selectedServers, selectedDownloads) {
 
             var sellableResult = await getSellableItems(market.id);
             var sellableItems = sellableResult.items || [];
+            if (selectedServers.length === 0 && selectedDownloads.length > 0) {
+                var allowedIds = new Set(selectedDownloads);
+                sellableItems = sellableItems.filter(function (item) {
+                    var id = item.itemId || item.id || item.fileId;
+                    return id && allowedIds.has(id);
+                });
+            }
             if (sellableItems.length === 0) {
                 log(market.name + ': no sellable items');
                 await delay(humanDelay());
@@ -313,7 +316,9 @@ export async function runSeller(selectedServers, selectedDownloads) {
     if (grandTotalSold > 0) {
         log('=== Total: ' + grandTotalSold + ' item(s) sold \u2014 \ud83d\udcb0' + grandTotalCredits + ' credits, \u2b50' + grandTotalRep + ' reputation ===', 'success');
     }
-    await fetchMaintenanceData();
+    if (running) {
+        await fetchMaintenanceData();
+    }
     log('=== Valuable Seller Complete ===', 'success');
     signalDone();
 }

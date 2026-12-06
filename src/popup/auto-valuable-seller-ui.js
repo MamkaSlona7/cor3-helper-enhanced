@@ -605,9 +605,14 @@ valuableSearchBtn.addEventListener('click', async () => {
                 await chrome.tabs.sendMessage(tab.id, {
                     action: "startValuableSearch"
                 });
+            } else {
+                throw new Error('COR3 tab not found');
             }
         } catch (e) {
             addValuableLog('Failed to start Valuable Search: ' + e.message, 'error');
+            valuableSearchRunning = false;
+            updateValuableButtons();
+            await chrome.storage.local.set({ valuableSearchRunning: false });
         }
     }
 });
@@ -644,9 +649,14 @@ valuableSellerBtn.addEventListener('click', async () => {
                     selectedServers,
                     selectedDownloads
                 });
+            } else {
+                throw new Error('COR3 tab not found');
             }
         } catch (e) {
             addValuableLog('Failed to start Valuable Seller: ' + e.message, 'error');
+            valuableSellerRunning = false;
+            updateValuableButtons();
+            await chrome.storage.local.set({ valuableSellerRunning: false });
         }
     }
 });

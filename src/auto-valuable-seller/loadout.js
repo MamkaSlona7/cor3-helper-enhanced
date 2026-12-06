@@ -170,7 +170,7 @@ export async function ensureHackOnlyLoadout(serverId, getLoginStatusFn) {
         }
     }
 
-    var checkLoadout = JSON.parse(JSON.stringify(loadout));
+    var checkLoadout = Object.assign({}, loadout);
     checkLoadout.equippedHardware = targetHw;
     var checkAnalysis = calculateAnalysis(checkLoadout, targetSwIds);
     var computedHackPower = 0;
@@ -193,7 +193,7 @@ export async function ensureHackOnlyLoadout(serverId, getLoginStatusFn) {
         log('Loadout: hack power insufficient \u2014 trying hardware upgrade to boost power');
         var hwUpgrade = findBestHardware(loadout, targetSwIds);
         if (hwUpgrade) {
-            var upgradeLoadout = JSON.parse(JSON.stringify(loadout));
+            var upgradeLoadout = Object.assign({}, loadout);
             upgradeLoadout.equippedHardware = hwUpgrade;
             var upgradeAnalysis = calculateAnalysis(upgradeLoadout, targetSwIds);
             var upgradedPower = 0;
@@ -344,7 +344,7 @@ export async function tryHackLoadoutSwap(serverId, getLoginStatusFn) {
             log('Loadout: no hardware upgrade available \u2014 cannot improve hack power' + (serverDefenceRate > 0 ? ' (need ' + serverDefenceRate + ', have ' + currentHackPower + ')' : ''), 'error');
             return false;
         }
-        var testLoadout = JSON.parse(JSON.stringify(loadout));
+        var testLoadout = Object.assign({}, loadout);
         testLoadout.equippedHardware = betterHw;
         var hwAnalysis = calculateAnalysis(testLoadout, targetSwIds);
         if (!hwAnalysis.canBoot) {
@@ -385,7 +385,7 @@ export async function tryHackLoadoutSwap(serverId, getLoginStatusFn) {
         }
     }
 
-    var preCheckLoadout = JSON.parse(JSON.stringify(loadout));
+    var preCheckLoadout = Object.assign({}, loadout);
     preCheckLoadout.equippedHardware = targetHw;
     var preCheck = calculateAnalysis(preCheckLoadout, targetSwIds);
     var projectedPower = 0;
@@ -399,7 +399,7 @@ export async function tryHackLoadoutSwap(serverId, getLoginStatusFn) {
     if (serverDefenceRate > 0 && projectedPower < serverDefenceRate) {
         var hwRetry = findBestHardware(loadout, targetSwIds);
         if (hwRetry) {
-            var testLoadout2 = JSON.parse(JSON.stringify(loadout));
+            var testLoadout2 = Object.assign({}, loadout);
             testLoadout2.equippedHardware = hwRetry;
             var hwCheck = calculateAnalysis(testLoadout2, targetSwIds);
             var retryPower = 0;

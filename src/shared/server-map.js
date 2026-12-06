@@ -90,6 +90,53 @@ ServerMap.prototype.getHomeId = function () {
     return this._homeId;
 };
 
+function _isMaintActive(srv, now) {
+    if (!srv || !srv.isInMaintenance) return false;
+    if (!srv.maintenanceEndsAt) return true;
+    var ends = new Date(srv.maintenanceEndsAt).getTime();
+    return isNaN(ends) ? true : ends > now;
+}
+
+ServerMap.prototype._bfsShortestPath = function (targetId, skipMaintenance) {
+    if (!this._ready || !this._homeId) return null;
+    if (targetId === this._homeId) return [];
+    var now = Date.now();
+    var visited = {};
+    var parent = {};
+    var edgeInfo = {};
+    var queue = [this._homeId];
+    visited[this._homeId] = true;
+    var head = 0;
+
+    while (head < queue.length) {
+        var cur = queue[head++];
+        var neighbors = this._adjacency[cur];
+        if (!neighbors) continue;
+        for (var i = 0; i < neighbors.length; i++) {
+            var nb = neighbors[i];
+            if (visited[nb.targetId]) continue;
+            if (skipMaintenance && nb.targetId !== targetId && _isMaintActive(this._servers[nb.targetId], now)) {
+                continue;
+            }
+            visited[nb.targetId] = true;
+            parent[nb.targetId] = cur;
+            edgeInfo[nb.targetId] = nb;
+            if (nb.targetId === targetId) {
+                var path = [];
+                var at = targetId;
+                while (at && at !== this._homeId) {
+                    var e = edgeInfo[at];
+                    path.unshift({ id: at, name: (this._servers[at] || {}).name || at, isHidden: e ? e.isHidden : false });
+                    at = parent[at];
+                }
+                return path;
+            }
+            queue.push(nb.targetId);
+        }
+    }
+    return null;
+};
+
 ServerMap.prototype.findAllPaths = function (targetId, opts) {
     if (!this._ready || !this._homeId) return [];
     if (targetId === this._homeId) return [[]];
@@ -102,6 +149,7 @@ ServerMap.prototype.findAllPaths = function (targetId, opts) {
     var allPaths = [];
     var visited = {};
     var self = this;
+    var now = Date.now();
 
     function dfs(currentId, path) {
         if (currentId === targetId) {
@@ -114,12 +162,8 @@ ServerMap.prototype.findAllPaths = function (targetId, opts) {
             var nb = neighbors[i];
             if (!visited[nb.targetId]) {
                 // Skip intermediate servers that are in maintenance (target is allowed)
-                if (skipMaintenance && nb.targetId !== targetId) {
-                    var srv = self._servers[nb.targetId];
-                    if (srv && srv.isInMaintenance) {
-                        var remaining = srv.maintenanceEndsAt ? new Date(srv.maintenanceEndsAt).getTime() - Date.now() : 0;
-                        if (remaining > 0) continue;
-                    }
+                if (skipMaintenance && nb.targetId !== targetId && _isMaintActive(self._servers[nb.targetId], now)) {
+                    continue;
                 }
                 visited[nb.targetId] = true;
                 path.push({ id: nb.targetId, name: (self._servers[nb.targetId] || {}).name || nb.targetId, isHidden: nb.isHidden });
@@ -140,8 +184,7 @@ ServerMap.prototype.findAllPaths = function (targetId, opts) {
 };
 
 ServerMap.prototype.getShortestPath = function (targetId) {
-    var paths = this.findAllPaths(targetId);
-    return paths.length > 0 ? paths[0] : null;
+    return this._bfsShortestPath(targetId, true);
 };
 
 ServerMap.prototype.getShortestPathByName = function (serverName) {
@@ -162,25 +205,23 @@ ServerMap.prototype.checkPathMaintenance = function (targetServerNameOrId) {
     var targetId = this._servers[targetServerNameOrId] ? targetServerNameOrId : this.getServerIdByName(targetServerNameOrId);
     if (!targetId) return { blocked: false };
 
-    // Use maintenance-filtered paths first — if any exist, the target is reachable
-    var reachablePaths = this.findAllPaths(targetId);
-    if (reachablePaths.length > 0) return { blocked: false, usedPath: reachablePaths[0] };
+    // Fast O(V+E) BFS ignoring maintenance intermediates
+    var reachablePath = this._bfsShortestPath(targetId, true);
+    if (reachablePath) return { blocked: false, usedPath: reachablePath };
 
-    // No maintenance-free paths — get unfiltered paths to find the blocker
-    var allPaths = this.findAllPaths(targetId, { skipMaintenance: false });
-    if (allPaths.length === 0) return { blocked: true, blockerName: 'no-path', endsAt: null, remainingMs: 0 };
+    // No maintenance-free paths — BFS ignoring maintenance to find the blocker
+    var firstPath = this._bfsShortestPath(targetId, false);
+    if (!firstPath) return { blocked: true, blockerName: 'no-path', endsAt: null, remainingMs: 0 };
 
     // Find the first maintenance blocker on the shortest unfiltered path
     var firstBlocker = null;
-    var firstPath = allPaths[0];
+    var now = Date.now();
     for (var bi = 0; bi < firstPath.length; bi++) {
         var bsrv = this._servers[firstPath[bi].id];
-        if (bsrv && bsrv.isInMaintenance) {
-            var bRemaining = bsrv.maintenanceEndsAt ? new Date(bsrv.maintenanceEndsAt).getTime() - Date.now() : 0;
-            if (bRemaining > 0) {
-                firstBlocker = { blocked: true, blockerName: bsrv.name, endsAt: bsrv.maintenanceEndsAt, remainingMs: bRemaining };
-                break;
-            }
+        if (_isMaintActive(bsrv, now)) {
+            var bRemaining = bsrv.maintenanceEndsAt ? Math.max(0, new Date(bsrv.maintenanceEndsAt).getTime() - now) : 0;
+            firstBlocker = { blocked: true, blockerName: bsrv.name, endsAt: bsrv.maintenanceEndsAt, remainingMs: bRemaining };
+            break;
         }
     }
 
@@ -193,17 +234,16 @@ ServerMap.prototype.findBestReachablePath = function (targetServerNameOrId) {
     var targetId = this._servers[targetServerNameOrId] ? targetServerNameOrId : this.getServerIdByName(targetServerNameOrId);
     if (!targetId) return null;
 
-    // findAllPaths already excludes maintenance intermediates by default
-    var allPaths = this.findAllPaths(targetId);
-    return allPaths.length > 0 ? allPaths[0] : null;
+    return this._bfsShortestPath(targetId, true);
 };
 
 ServerMap.prototype.getMaintenanceFingerprint = function () {
     var parts = [];
+    var now = Date.now();
     for (var id in this._servers) {
         var s = this._servers[id];
-        if (s.isInMaintenance) {
-            parts.push(id + ':M:' + (s.maintenanceEndsAt || ''));
+        if (_isMaintActive(s, now)) {
+            parts.push(id + ':M:' + (s.maintenanceEndsAt || 'active'));
         } else if (s.timeUntilMaintenance) {
             parts.push(id + ':U:' + s.timeUntilMaintenance);
         }
@@ -547,6 +587,22 @@ export function findMaintenanceBlocker(serverMaintenanceMap, marketKey) {
         }
     }
     return null;
+}
+
+export function resolveMarketAvailability(marketAvailable, maintenanceEndsAt, blockerServer, serverMaintenanceMap, marketKey) {
+    var liveBlocker = findMaintenanceBlocker(serverMaintenanceMap, marketKey);
+    if (liveBlocker) {
+        return { available: false, endsAt: liveBlocker.maintenanceEndsAt, blocker: liveBlocker.blockerName };
+    }
+    if (marketAvailable === false) {
+        var expired = maintenanceEndsAt && new Date(maintenanceEndsAt).getTime() <= Date.now();
+        var clearedOnMap = serverMaintenanceMap && blockerServer && blockerServer !== 'no-path';
+        if (expired || clearedOnMap) {
+            return { available: true, endsAt: null, blocker: null };
+        }
+        return { available: false, endsAt: maintenanceEndsAt, blocker: blockerServer };
+    }
+    return { available: marketAvailable, endsAt: maintenanceEndsAt, blocker: blockerServer };
 }
 
 export { ServerMap };

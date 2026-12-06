@@ -111,8 +111,12 @@ export function checkAutoSendOnExpeditionData(expeditions) {
         return;
     }
     chrome.storage.sync.get('autoSendMerc', (settings) => {
-        if (!settings.autoSendMerc || !settings.autoSendMerc.enabled) return;
-        if (!settings.autoSendMerc.mercenaryId && !settings.autoSendMerc.autoChooseMerc) return;
+        if (!settings.autoSendMerc || !settings.autoSendMerc.enabled || (!settings.autoSendMerc.mercenaryId && !settings.autoSendMerc.autoChooseMerc)) {
+            if (getAutomationActive() && getAutomationActive().type === 'auto-send') {
+                import('./helpers.js').then(m => m._automationFinish('auto-send'));
+            }
+            return;
+        }
 
         const hasActiveExpeditions = expeditions.length > 0;
         if (!hasActiveExpeditions) {
@@ -179,11 +183,13 @@ export function checkAutoSendOnExpeditionData(expeditions) {
                 if (!exp.containerOpenedAt) {
                     console.log('[COR3 Helper] Auto-send: Detected COMPLETED expedition:', exp.id, '- opening container in 10s');
                     setTimeout(() => {
+                        if (!autoSendInProgress) return;
                         window.postMessage({ type: 'COR3_OPEN_CONTAINER', expeditionId: exp.id }, '*');
                     }, 10000 + Math.floor(Math.random() * 500));
                 } else {
                     console.log('[COR3 Helper] Auto-send: Detected COMPLETED expedition:', exp.id, '- container already open, collecting in 10s');
                     setTimeout(() => {
+                        if (!autoSendInProgress) return;
                         window.postMessage({ type: 'COR3_COLLECT_ALL', expeditionId: exp.id }, '*');
                     }, 10000 + Math.floor(Math.random() * 500));
                 }

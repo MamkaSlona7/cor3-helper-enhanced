@@ -258,7 +258,9 @@
 		}
 
 		const result = { guess: bestGuess, depth: bestDepth };
-		memo.set(key, result);
+		if (bestGuess !== -1) {
+			memo.set(key, result);
+		}
 		return result;
 	}
 
@@ -320,6 +322,9 @@
 				bestGuessIdx = possibilities[0];
 			} else {
 				bestGuessIdx = getBestGuessMinimax(possibilities, distMatrix, memo, N, numFields).guess;
+				if (bestGuessIdx < 0 || bestGuessIdx >= allGuesses.length) {
+					bestGuessIdx = possibilities[0];
+				}
 			}
 
 			const m = await doGuess(allGuesses[bestGuessIdx], `guess ${++guessNum}`);
@@ -347,50 +352,52 @@
 
 	async function waitForMinigame() {
 		console.log('%c👀 [COR3 Helper] Decrypt solver watching for minigame...', 'color: #888; font-style: italic');
-		getOrCreateSolver([
-			['v1.0', 'v1.1', 'v2.0'],
-			['GET', 'PUT', 'POST'],
-			['LTE', 'Fiber', 'Sat'],
-			['AES', 'RSA', 'DES']
-		]);
+		try {
+			getOrCreateSolver([
+				['v1.0', 'v1.1', 'v2.0'],
+				['GET', 'PUT', 'POST'],
+				['LTE', 'Fiber', 'Sat'],
+				['AES', 'RSA', 'DES']
+			]);
 
-		while (!window.__solverAbort) {
-			await sleep(200);
+			while (!window.__solverAbort) {
+				await sleep(200);
 
-			const container = document.querySelector(
-				'[data-sentry-element="LogContentStyled"][data-sentry-source-file="config-hack-application.tsx"]'
-			);
+				const container = document.querySelector(
+					'[data-sentry-element="LogContentStyled"][data-sentry-source-file="config-hack-application.tsx"]'
+				);
 
-			if (container) {
-				const lines = logLines();
-				const isReady = lines.length > 0 && lines[lines.length - 1].startsWith('Attempts:');
+				if (container) {
+					const lines = logLines();
+					const isReady = lines.length > 0 && lines[lines.length - 1].startsWith('Attempts:');
 
-				if (isReady) {
-					console.log('%c✅ [COR3 Helper] Minigame detected, starting solver...', 'color: #8fb24e; font-weight: bold');
-					await runSolver();
+					if (isReady) {
+						console.log('%c✅ [COR3 Helper] Minigame detected, starting solver...', 'color: #8fb24e; font-weight: bold');
+						await runSolver();
 
-					if (window.__solverAbort) break;
+						if (window.__solverAbort) break;
 
-					console.log('%c⏳ [COR3 Helper] Waiting for minigame to close...', 'color: #888; font-style: italic');
-					while (
-						!window.__solverAbort &&
-						document.querySelector(
-							'[data-sentry-element="LogContentStyled"][data-sentry-source-file="config-hack-application.tsx"]'
-						)
-					) {
-						await sleep(100);
-					}
+						console.log('%c⏳ [COR3 Helper] Waiting for minigame to close...', 'color: #888; font-style: italic');
+						while (
+							!window.__solverAbort &&
+							document.querySelector(
+								'[data-sentry-element="LogContentStyled"][data-sentry-source-file="config-hack-application.tsx"]'
+							)
+						) {
+							await sleep(100);
+						}
 
-					if (!window.__solverAbort) {
-						console.log('%c👀 [COR3 Helper] Minigame closed. Watching for next one...', 'color: #888; font-style: italic');
+						if (!window.__solverAbort) {
+							console.log('%c👀 [COR3 Helper] Minigame closed. Watching for next one...', 'color: #888; font-style: italic');
+						}
 					}
 				}
 			}
+		} finally {
+			window.__solverActive = false;
+			window.__solverAbort = false;
+			console.log('%c🛑 [COR3 Helper] Decrypt solver stopped.', 'color: #ff5555; font-weight: bold');
 		}
-
-		window.__solverActive = false;
-		window.__solverAbort = false;
-		console.log('%c🛑 [COR3 Helper] Decrypt solver stopped.', 'color: #ff5555; font-weight: bold');
 	}
 
 	waitForMinigame();

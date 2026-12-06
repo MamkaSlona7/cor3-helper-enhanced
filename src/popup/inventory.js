@@ -113,69 +113,82 @@ async function renderSpecialistTimers(data) {
         return parts.join(' ');
     }
 
+    var detailsEl = _h('div', {className: 'item-details'},
+        _h('div', {className: 'item-name', style: 'margin-bottom: 6px;'}, 'Stash Expansion Service'),
+        _h('div', {className: 'item-badges'}, _h('span', {className: 'rented-tag' + (isInGrace ? ' grace' : '')}, 'Rented: ' + bonusSlots))
+    );
+
+    var leftValEl = null;
+    var expiryValEl = null;
+    var graceValEl = null;
+    var extBtn = null;
+
+    if (isInGrace) {
+        leftValEl = _h('span', {className: 'grace-value'}, '');
+        var graceBox = _h('div', {className: 'stash-grace-box'},
+            _h('div', {className: 'stash-grace-header'}, 'THE RENT HAS ENDED'),
+            _h('div', {className: 'stash-grace-body'},
+                _h('div', {className: 'stash-grace-row'}, _h('span', null, 'Items to lose'), _h('span', {className: 'grace-value'}, String(itemsToLose))),
+                _h('div', {className: 'stash-grace-row'}, _h('span', null, 'Expired slots'), _h('span', {className: 'grace-value'}, String(bonusSlots))),
+                _h('div', {className: 'stash-grace-row'}, _h('span', null, 'Left time'), leftValEl)
+            )
+        );
+        detailsEl.appendChild(graceBox);
+        if (extendPriceId) {
+            extBtn = _h('button', {className: 'stash-extend-btn', id: 'stashExtendBtn'}, 'Extend (\ud83d\udcb0' + (extendCredits || '?').toLocaleString() + ')');
+            detailsEl.appendChild(_h('div', {style: 'display:flex;justify-content:flex-end;margin-top:4px;'}, extBtn));
+        }
+    } else {
+        expiryValEl = _h('span', {className: 'specialist-timer'}, '');
+        detailsEl.appendChild(_h('div', {className: 'specialist-timer-row'}, 'Expires in: ', expiryValEl));
+        if (gracePeriodEndAt) {
+            graceValEl = _h('span', {className: 'specialist-grace'}, '');
+            detailsEl.appendChild(_h('div', {className: 'specialist-timer-row'}, 'Grace period ends: ', graceValEl));
+        }
+    }
+
+    specialistTimerInfo.replaceChildren(_h('div', {className: 'item-card tier-quest'},
+        _h('img', {src: 'https://cdn.cor3.gg/corie/characters/avatars/veran_avatar.png', alt: 'Specialist', loading: 'lazy'}),
+        detailsEl
+    ));
+    specialistTimerInfo.style.display = '';
+
+    if (extBtn && extendPriceId) {
+        extBtn.addEventListener('click', function () {
+            extBtn.disabled = true;
+            extBtn.textContent = 'Extending...';
+            getCor3Tab().then(function (tab) {
+                if (!tab) { extBtn.disabled = false; extBtn.textContent = 'Extend (\ud83d\udcb0' + (extendCredits || '?').toLocaleString() + ')'; return; }
+                chrome.tabs.sendMessage(tab.id, {
+                    action: 'purchaseSpecialist',
+                    specialistType: activeSpecialist.specialistType || 'ENGINEER',
+                    kind: activeTemp.kind || 'TEMPORARY',
+                    level: activeTemp.level,
+                    priceId: extendPriceId
+                }).then(function () {
+                    extBtn.textContent = 'Sent! Refreshing...';
+                    setTimeout(function () {
+                        chrome.tabs.sendMessage(tab.id, { action: 'requestSpecialists' }).catch(function () {});
+                    }, 2000);
+                    setTimeout(function () { loadSpecialistTimers(); }, 4000);
+                }).catch(function () {
+                    extBtn.disabled = false;
+                    extBtn.textContent = 'Extend (\ud83d\udcb0' + (extendCredits || '?').toLocaleString() + ')';
+                });
+            }).catch(function () {
+                extBtn.disabled = false;
+                extBtn.textContent = 'Extend (\ud83d\udcb0' + (extendCredits || '?').toLocaleString() + ')';
+            });
+        });
+    }
+
     function updateTimers() {
         var now = Date.now();
         var expiryRemaining = expiresAt - now;
         var graceRemaining = gracePeriodEndAt ? gracePeriodEndAt - now : null;
-        var detailsEl = _h('div', {className: 'item-details'},
-            _h('div', {className: 'item-name', style: 'margin-bottom: 6px;'}, 'Stash Expansion Service'),
-            _h('div', {className: 'item-badges'}, _h('span', {className: 'rented-tag' + (isInGrace ? ' grace' : '')}, 'Rented: ' + bonusSlots))
-        );
-
-        if (isInGrace) {
-            var graceBox = _h('div', {className: 'stash-grace-box'},
-                _h('div', {className: 'stash-grace-header'}, 'THE RENT HAS ENDED'),
-                _h('div', {className: 'stash-grace-body'},
-                    _h('div', {className: 'stash-grace-row'}, _h('span', null, 'Items to lose'), _h('span', {className: 'grace-value'}, String(itemsToLose))),
-                    _h('div', {className: 'stash-grace-row'}, _h('span', null, 'Expired slots'), _h('span', {className: 'grace-value'}, String(bonusSlots))),
-                    _h('div', {className: 'stash-grace-row'}, _h('span', null, 'Left time'), _h('span', {className: 'grace-value'}, formatCountdown(graceRemaining || 0)))
-                )
-            );
-            detailsEl.appendChild(graceBox);
-            if (extendPriceId) {
-                detailsEl.appendChild(_h('div', {style: 'display:flex;justify-content:flex-end;margin-top:4px;'},
-                    _h('button', {className: 'stash-extend-btn', id: 'stashExtendBtn'}, 'Extend (\ud83d\udcb0' + (extendCredits || '?').toLocaleString() + ')')
-                ));
-            }
-        } else {
-            detailsEl.appendChild(_h('div', {className: 'specialist-timer-row'}, 'Expires in: ', _h('span', {className: 'specialist-timer'}, formatCountdown(expiryRemaining))));
-            if (graceRemaining !== null) {
-                detailsEl.appendChild(_h('div', {className: 'specialist-timer-row'}, 'Grace period ends: ', _h('span', {className: 'specialist-grace'}, formatCountdown(graceRemaining))));
-            }
-        }
-
-        specialistTimerInfo.replaceChildren(_h('div', {className: 'item-card tier-quest'},
-            _h('img', {src: 'https://cdn.cor3.gg/corie/characters/avatars/veran_avatar.png', alt: 'Specialist', loading: 'lazy'}),
-            detailsEl
-        ));
-        specialistTimerInfo.style.display = '';
-
-        var extBtn = document.getElementById('stashExtendBtn');
-        if (extBtn && extendPriceId) {
-            extBtn.addEventListener('click', function () {
-                extBtn.disabled = true;
-                extBtn.textContent = 'Extending...';
-                getCor3Tab().then(function (tab) {
-                    if (!tab) { extBtn.disabled = false; extBtn.textContent = 'Extend (💰' + (extendCredits || '?').toLocaleString() + ')'; return; }
-                    chrome.tabs.sendMessage(tab.id, {
-                        action: 'purchaseSpecialist',
-                        specialistType: activeSpecialist.specialistType || 'ENGINEER',
-                        kind: activeTemp.kind || 'TEMPORARY',
-                        level: activeTemp.level,
-                        priceId: extendPriceId
-                    }).then(function () {
-                        extBtn.textContent = 'Sent! Refreshing...';
-                        setTimeout(function () {
-                            chrome.tabs.sendMessage(tab.id, { action: 'requestSpecialists' });
-                        }, 2000);
-                        setTimeout(function () { loadSpecialistTimers(); }, 4000);
-                    }).catch(function () {
-                        extBtn.disabled = false;
-                        extBtn.textContent = 'Extend (💰' + (extendCredits || '?').toLocaleString() + ')';
-                    });
-                });
-            });
-        }
+        if (leftValEl) leftValEl.textContent = formatCountdown(graceRemaining || 0);
+        if (expiryValEl) expiryValEl.textContent = formatCountdown(expiryRemaining);
+        if (graceValEl && graceRemaining !== null) graceValEl.textContent = formatCountdown(graceRemaining);
 
         if (expiryRemaining <= 0 && (graceRemaining === null || graceRemaining <= 0)) {
             if (state._specialistTimerInterval) { clearInterval(state._specialistTimerInterval); state._specialistTimerInterval = null; }

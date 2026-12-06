@@ -7,7 +7,7 @@ import {
     running,
     setCachedMapData,
     _lastServersData, setLastServersData,
-    ALL_SERVERS, SERVER_PATH_MAP,
+    ALL_SERVERS, getServerPathLength,
     updateServersUI, updateDownloadsUI, signalDone
 } from './state.js';
 
@@ -48,9 +48,7 @@ export async function runSearch() {
 
     // Sort servers furthest-first (longer path = further) to reduce maintenance risk on closer servers
     mapServers.sort(function (a, b) {
-        var pathA = SERVER_PATH_MAP[a.name] || [];
-        var pathB = SERVER_PATH_MAP[b.name] || [];
-        return pathB.length - pathA.length;
+        return getServerPathLength(b.id) - getServerPathLength(a.id);
     });
 
     log('Found ' + mapServers.length + ' reachable servers to scan (furthest first)');
@@ -174,7 +172,9 @@ export async function runSearch() {
         log('Downloads folder: found ' + downloadsData.files.length + ' valuable file(s)', 'success');
     }
 
-    await fetchMaintenanceData();
+    if (running) {
+        await fetchMaintenanceData();
+    }
     log('=== Valuable Search Complete ===', 'success');
     signalDone();
 }

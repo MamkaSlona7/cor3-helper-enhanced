@@ -99,7 +99,7 @@ export function createWaitForHackToBeDone(logFn, abortFlagFn) {
         } catch (e) {
             if (abortFlagFn && abortFlagFn()) {
                 logFn('Hack wait aborted by user', 'warn');
-                return;
+                throw new Error('Aborted');
             }
             logFn('Hack solver did not complete in ' + (hackSolverTimeout / 1000) + 's — checking login status directly', 'warn');
         }
@@ -137,11 +137,11 @@ export function waitForMinigameWindow(graceMs) {
             var iceWall = document.querySelector('[data-component-name="IceWallBreakApplication"]') ||
                 document.querySelector('[data-sentry-component="IceWallBreakApplication"]');
             if (iceWall) { resolve('icewall'); return; }
-            var decrypt = document.querySelector('[data-component-name="DecryptionApplication"]') ||
-                document.querySelector('[data-sentry-component="DecryptionApplication"]');
+            var decrypt = document.querySelector('[data-component-name="ConfigHackApplication"]') ||
+                document.querySelector('[data-sentry-component="ConfigHackApplication"]');
             if (decrypt) { resolve('decrypt'); return; }
-            var simpleDecrypt = document.querySelector('[data-component-name="SimpleDecryptionApplication"]') ||
-                document.querySelector('[data-sentry-component="SimpleDecryptionApplication"]');
+            var simpleDecrypt = document.querySelector('[data-component-name="SimpleDecryptApplication"]') ||
+                document.querySelector('[data-sentry-component="SimpleDecryptApplication"]');
             if (simpleDecrypt) { resolve('simple-decrypt'); return; }
             elapsed += interval;
             if (elapsed >= graceMs) { resolve(null); return; }

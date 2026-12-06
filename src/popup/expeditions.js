@@ -236,11 +236,11 @@ export function renderDecisions(decisions) {
     const pending = decisions.filter(d => !d.isResolved);
     if (countEl) countEl.textContent = pending.length > 0 ? `(${pending.length} pending)` : '';
 
-    let baseRisk = decisions[0].riskScore;
     let activeConfirmEl = null;
     let confirmTimeout = null;
 
     for (const d of decisions) {
+        let baseRisk = d.riskScore;
         const card = document.createElement('div');
         card.className = 'decision-card';
 
@@ -397,6 +397,8 @@ export async function checkAutoChoose(decisions) {
     }
 }
 
+let _launchErrCheckInterval = null;
+
 export async function loadExpeditions() {
     const { expeditionsData, expeditionDecisions } = await chrome.storage.local.get(['expeditionsData', 'expeditionDecisions']);
     renderExpeditionInfo(expeditionsData || []);
@@ -404,7 +406,10 @@ export async function loadExpeditions() {
     updateExpeditionAlarmOptions(expeditionsData || []);
     refreshAllTimestamps();
 
-    setInterval(() => {
+    if (_launchErrCheckInterval) {
+        clearInterval(_launchErrCheckInterval);
+    }
+    _launchErrCheckInterval = setInterval(() => {
         chrome.storage.local.get('expeditionLaunchError', (result) => {
             if (result.expeditionLaunchError) {
                 const error = result.expeditionLaunchError;

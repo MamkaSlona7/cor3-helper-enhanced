@@ -54,9 +54,18 @@ window.addEventListener('message', function (event) {
     }
 
     if (event.data && event.data.type === 'COR3_VALUABLE_FORCE_MAINTENANCE_BATCH') {
+        if (running || _forceMaintenanceRunning) {
+            log('Cannot start force maintenance while another operation is running', 'warn');
+            return;
+        }
         var fmServers = event.data.servers;
         if (fmServers && fmServers.length > 0) {
-            forceMaintenanceBatch(fmServers);
+            forceMaintenanceBatch(fmServers).catch(function (err) {
+                log('Force maintenance error: ' + (err && err.message ? err.message : err), 'error');
+                setForceMaintenanceRunning(false);
+                setRunning(false);
+                window.postMessage({ type: 'COR3_VALUABLE_FORCE_MAINT_DONE', success: false }, '*');
+            });
         }
     }
 });

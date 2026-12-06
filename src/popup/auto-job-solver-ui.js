@@ -1,7 +1,7 @@
 // --- Auto Job Solver UI ---
 import { _h, _clearEl, _safeSetHtml } from './dom-helpers.js';
 import { getCor3Tab, formatTimeRemaining, updateSelectAllState } from './utils.js';
-import { findMaintenanceBlocker } from '../shared/server-map.js';
+import { resolveMarketAvailability } from '../shared/server-map.js';
 import { MARKET_RESET_DURATIONS_MS } from '../shared/server-constants.js';
 
 const autoJobSolverToggle = document.getElementById('autoJobSolverToggle');
@@ -127,22 +127,6 @@ function switchAutoJobsTab(market) {
     autoJobsContentDark.classList.toggle('active', market === 'dark');
     autoJobsContentSoyuz.classList.toggle('active', market === 'soyuz');
     autoJobsContentUsol.classList.toggle('active', market === 'usol');
-}
-
-function resolveMarketAvailability(marketAvailable, maintenanceEndsAt, blockerServer, serverMaintenanceMap, marketKey) {
-    const liveBlocker = findMaintenanceBlocker(serverMaintenanceMap, marketKey);
-    if (liveBlocker) {
-        return { available: false, endsAt: liveBlocker.maintenanceEndsAt, blocker: liveBlocker.blockerName };
-    }
-    if (marketAvailable === false) {
-        const expired = maintenanceEndsAt && new Date(maintenanceEndsAt).getTime() <= Date.now();
-        const clearedOnMap = serverMaintenanceMap && blockerServer && blockerServer !== 'no-path';
-        if (expired || clearedOnMap) {
-            return { available: true, endsAt: null, blocker: null };
-        }
-        return { available: false, endsAt: maintenanceEndsAt, blocker: blockerServer };
-    }
-    return { available: marketAvailable, endsAt: maintenanceEndsAt, blocker: blockerServer };
 }
 
 async function renderAutoJobsTabs() {
@@ -607,9 +591,14 @@ autoJobsStartBtn.addEventListener('click', async () => {
                     jobs: jobsToRun,
                     settings: {}
                 });
+            } else {
+                throw new Error('COR3 tab not found');
             }
         } catch (e) {
             addAutoJobLog('Failed to send auto jobs to content script: ' + e.message, 'error');
+            autoJobsRunning = false;
+            updateAutoJobsButton();
+            await chrome.storage.local.set({ autoJobsRunning: false });
         }
     }
 });
@@ -702,7 +691,9 @@ async function dismissFailedJobsForMarket(marketKey, btn) {
         }
     }
 
-    while (true) {
+    let polls = 0;
+    while (polls < 60) {
+        polls++;
         await new Promise(r => setTimeout(r, 1500));
         const qs = await chrome.storage.local.get('automationQueueStatus');
         const status = qs.automationQueueStatus || {};

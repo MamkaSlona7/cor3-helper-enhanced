@@ -1,6 +1,6 @@
 // chrome.runtime.onMessage listener — handles messages from popup/background
 
-import { isContextValid, _automationEnqueue, _automationFinish, setAutomationQueue, getAutomationQueue } from './helpers.js';
+import { isContextValid, _automationEnqueue, _automationFinish, _automationQueueStatus, setAutomationQueue, getAutomationQueue } from './helpers.js';
 import { setAlarms, resetAlarmTriggered, playAlarm, startContinuousAlarm, stopAlarm } from './alarms.js';
 import { setAutoRefreshSettings } from './auto-refresh.js';
 import { setMarketRefreshInProgress, setAutoUpdateMarketsLastRefresh, setAutoJobsActive, _marketRefreshInProgress, _autoUpdateMarketsLastRefresh } from './auto-update-markets.js';
@@ -118,6 +118,7 @@ export function setupMessageListener() {
         } else if (request.action === "refreshAllMarketsSeq") {
             setMarketRefreshInProgress(true);
             setAutoUpdateMarketsLastRefresh(Date.now());
+            setTimeout(() => { setMarketRefreshInProgress(false); }, 30000);
             var msg = { type: 'COR3_REFRESH_ALL_MARKETS_SEQ' };
             if (request.skipLots) msg.skipLots = true;
             if (request.order) msg.order = request.order;
@@ -310,10 +311,11 @@ export function setupMessageListener() {
                     });
                 }, 500);
             });
-            sendResponse({ success: true, queueResult: result, queueStatus: import('./helpers.js').then(m => m._automationQueueStatus()) });
+            sendResponse({ success: true, queueResult: result, queueStatus: _automationQueueStatus() });
         } else if (request.action === "stopAutoJobs") {
             setAutoJobsActive(false);
             setAutomationQueue(getAutomationQueue().filter(q => q.type !== 'auto-jobs'));
+            chrome.storage.local.set({ autoJobsRunning: false });
             window.postMessage({ type: 'COR3_AUTOJOB_STOP' }, '*');
             _automationFinish('auto-jobs');
             sendResponse({ success: true });
@@ -357,7 +359,7 @@ export function setupMessageListener() {
                     }
                 })();
             });
-            sendResponse({ success: true, queueResult: result });
+            sendResponse({ success: true, queueResult: result, queueStatus: _automationQueueStatus() });
         } else if (request.action === "devtoolsSendWs") {
             window.postMessage({ type: 'COR3_DEVTOOLS_WS_SEND', message: request.message }, '*');
             sendResponse({ success: true });
@@ -369,7 +371,7 @@ export function setupMessageListener() {
                     window.postMessage({ type: 'COR3_VALUABLE_START_SEARCH' }, '*');
                 }, 500);
             });
-            sendResponse({ success: true, queueResult: result });
+            sendResponse({ success: true, queueResult: result, queueStatus: _automationQueueStatus() });
         } else if (request.action === "startValuableSeller") {
             ensureAntiAfkEnabled();
             const selServers = request.selectedServers || [];
@@ -384,9 +386,10 @@ export function setupMessageListener() {
                     }, '*');
                 }, 500);
             });
-            sendResponse({ success: true, queueResult: result });
+            sendResponse({ success: true, queueResult: result, queueStatus: _automationQueueStatus() });
         } else if (request.action === "stopValuable") {
             setAutomationQueue(getAutomationQueue().filter(q => q.type !== 'auto-valuable'));
+            chrome.storage.local.set({ valuableSearchRunning: false, valuableSellerRunning: false });
             window.postMessage({ type: 'COR3_VALUABLE_STOP' }, '*');
             _automationFinish('auto-valuable');
             sendResponse({ success: true });
@@ -404,9 +407,6 @@ export function setupMessageListener() {
             sendResponse({ success: true });
         } else if (request.action === "startIpSearch") {
             window.postMessage({ type: 'COR3_IP_SEARCH_START' }, '*');
-            sendResponse({ success: true });
-        } else if (request.action === "fetchDailyOps") {
-            window.postMessage({ type: 'COR3_FETCH_DAILY_OPS' }, '*');
             sendResponse({ success: true });
         }
     });

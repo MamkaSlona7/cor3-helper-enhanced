@@ -306,6 +306,45 @@ const EXACT_RU = {
     'Toggle selection of all available servers': 'Выбрать / снять выбор со всех доступных серверов',
     'Force maintenance on all checked servers (furthest first)': 'Перегрузить выбранные серверы (сначала дальние)',
     'Cancel server forcing and reset stuck state': 'Отменить перегрузку серверов и сбросить зависшее состояние',
+
+    // Additional UI statuses & empty states
+    'Expired': 'Истёк',
+    'AUTO-RESOLVED': 'АВТОРЕШЕНО',
+    'RESOLVED': 'РЕШЕНО',
+    'PENDING': 'ОЖИДАЕТ',
+    'No pending decisions found.': 'Ожидающих решений не найдено.',
+    '⏳ Deadline: Expired': '⏳ Дедлайн: Истёк',
+    'Stash Expansion Service': 'Расширение хранилища',
+    'THE RENT HAS ENDED': 'АРЕНДА ЗАКОНЧИЛАСЬ',
+    'Items to lose': 'Будет потеряно',
+    'Expired slots': 'Истекшие слоты',
+    'Left time': 'Осталось',
+    'Expires in:': 'Истекает через:',
+    'Grace period ends:': 'Льготный период:',
+    'No items in market.': 'Нет товаров на рынке.',
+    'No jobs available.': 'Нет доступных контрактов.',
+    'No archived expeditions found.': 'Архив экспедиций пуст.',
+    '✓ Collected': '✓ Собрано',
+    '✗ Deleted': '✗ Удалено',
+    'Ready': 'Готово',
+    'Alarm sounding...': 'Звучит сигнал...',
+    'OPEN': 'ОТКРЫТ',
+    'IN PROGRESS': 'В ПРОЦЕССЕ',
+    'EXPIRED': 'ИСТЁК',
+    'BOUGHT': 'КУПЛЕНО',
+    'Rarity': 'Редкость',
+    'Sell Price': 'Цена продажи',
+    'Craftable': 'Крафт',
+    'Usable': 'Используемое',
+    'Details': 'Детали',
+    'Price': 'Цена',
+    'Price Modifier': 'Модификатор цены',
+    'Mercenary:': 'Наёмник:',
+    'Total Cost:': 'Общая стоимость:',
+    'Insurance:': 'Страховка:',
+    'Risk Score:': 'Риск:',
+    'Open Cost:': 'Открытие:',
+    'Items Inside:': 'Предметов внутри:',
 };
 
 function ruTime(str) {
@@ -324,14 +363,14 @@ const PATTERN_RU = [
     [/^Updated\s+just now$/i, () => 'Обновлено только что'],
     [/^Updated\s+(.+)\s+ago$/i, (_, rest) => `Обновлено ${ruTime(rest)} назад`],
     [/^Updated:\s*(.*)$/i, (_, rest) => `Обновлено: ${ruTime(rest)}`],
-    [/^(?:⚠️\s*)?(\S+)\s+market server is currently unreachable\s*\(([\s\S]+)\)\.?$/i, (_, srv, reason) => {
+    [/^(?:⚠️\s*)?(\S+)\s+market(?: server)? is currently unreachable\s*\(([\s\S]+?)\)\.?(\s*USOL mercenaries may be unavailable\.)?$/i, (_, srv, reason, extra) => {
         const r = ruTime(reason)
             .replace(/\s+/g, ' ')
             .replace(/in maintenance/g, 'на техработах')
             .replace(/remaining/g, 'осталось');
-        return `⚠️ Сервер рынка ${srv} сейчас недоступен (${r}).`;
+        return `⚠️ Сервер рынка ${srv} сейчас недоступен (${r}).${extra ? ' Наёмники USOL могут быть недоступны.' : ''}`;
     }],
-    [/^(?:⚠️\s*)?(\S+)\s+market server is currently unreachable\.?$/i, (_, srv) => `⚠️ Сервер рынка ${srv} сейчас недоступен.`],
+    [/^(?:⚠️\s*)?(\S+)\s+market(?: server)? is currently unreachable\.?(\s*USOL mercenaries may be unavailable\.)?$/i, (_, srv, extra) => `⚠️ Сервер рынка ${srv} сейчас недоступен.${extra ? ' Наёмники USOL могут быть недоступны.' : ''}`],
     [/^Credits:\s*(.*)$/, (_, rest) => `Кредиты: ${rest}`],
     [/^Reputation\s*[—-]\s*Level\s*(.*)$/, (_, rest) => `Репутация — Уровень ${rest}`],
     [/^Progress:\s*(.+)$/, (_, rest) => {
@@ -353,11 +392,12 @@ const PATTERN_RU = [
     [/^Type:\s*(.*)$/, (_, rest) => `Тип: ${rest}`],
     [/^\((\d+)\s+pending\)$/, (_, n) => `(${n} ожидает)`],
     [/^⏳\s*Deadline:\s*(.+)\s+remaining$/, (_, rest) => `⏳ Дедлайн: осталось ${ruTime(rest)}`],
-    [/^(?:\d+[dhms](?:\s*:\s*|\s+))*\d+[dhms]$/, (m) => ruTime(m)],
+    [/^(⏳\s*)?(?:\d+[dhms](?:\s*:\s*|\s+))*\d+[dhms]$/, (m) => ruTime(m)],
     [/^Risk:\s*(.*)$/, (_, rest) => `Риск: ${rest}`],
     [/^Loot:\s*(.*)$/, (_, rest) => `Добыча: ${rest}`],
     [/^(🎖️\s*)?Score:\s*(.*)$/, (_, badge, rest) => `${badge || ''}Оценка: ${rest}`],
     [/^Faction:\s*(.*)$/, (_, rest) => `Фракция: ${rest}`],
+    [/^Rank:\s*(.*)$/, (_, rest) => `Ранг: ${rest}`],
     [/^Rank:\s*(.+?)\s*·\s*Missions:\s*(.+)$/, (_, r, m) => `Ранг: ${r} · Миссии: ${m}`],
     [/^Spec:\s*(.*)$/, (_, rest) => `Спец.: ${rest}`],
     [/^Trait:\s*(.*)$/, (_, rest) => `Черта: ${rest}`],
@@ -372,12 +412,17 @@ const PATTERN_RU = [
     [/^Delayed\s*[—-]\s*waiting for\s*(.*)$/, (_, rest) => `Отложено — ожидание ${rest}`],
     [/^Logs copied\s*\((.*)$/, (_, rest) => `Логи скопированы (${rest}`],
     [/^Extend\s*\((.*)$/, (_, rest) => `Продлить (${rest}`],
-    [/^\((\d+),\s*(\d+)\s+in-progress\)$/, (_, a, b) => `(${a}, ${b} в процессе)`],
+    [/^\((\d+),\s*(\d+)\s+in-progress(?:,\s*(\d+)\s+bugged)?\)$/, (_, a, b, c) => c ? `(${a}, ${b} в процессе, ${c} с багом)` : `(${a}, ${b} в процессе)`],
     [/^\((\d+)\s+available\)$/, (_, a) => `(${a} доступно)`],
-    [/^Claimed:\s*(.*)$/, (_, rest) => `Получено: ${rest}`],
-    [/^Streak:\s*(.*)$/, (_, rest) => `Серия: ${rest}`],
-    [/^Difficulty:\s*(.*)$/, (_, rest) => `Сложность: ${rest}`],
-    [/^Bonus:\s*(.*)$/, (_, rest) => `Бонус: ${rest}`],
+    [/^\((\d+)\s+servers?\)$/, (_, a) => `(${a} серв.)`],
+    [/^\((\d+)\s+files?\)$/, (_, a) => `(${a} файл.)`],
+    [/^(·\s*)?Claimed:\s*(.*)$/, (_, dot, rest) => `${dot || ''}Получено: ${rest}`],
+    [/^(·\s*)?Streak:\s*(.*)$/, (_, dot, rest) => `${dot || ''}Серия: ${rest}`],
+    [/^(·\s*)?Difficulty:\s*(.*)$/, (_, dot, rest) => `${dot || ''}Сложность: ${rest}`],
+    [/^(·\s*)?Bonus:\s*(.*)$/, (_, dot, rest) => `${dot || ''}Бонус: ${rest}`],
+    [/^(·\s*)?Missions:\s*(.*)$/, (_, dot, rest) => `${dot || ''}Миссии: ${rest}`],
+    [/^🕐\s*Completed\s+(.*)$/, (_, rest) => `🕐 Завершено ${ruTime(rest)}`],
+    [/^Loot\s*\((\d+)\s+items?\)$/, (_, n) => `Добыча (${n})`],
 ];
 
 function shouldSkipNode(node) {
@@ -414,6 +459,12 @@ function processElementAttributes(el) {
         const cur = el.getAttribute(attr);
         if (!map.has(el)) {
             map.set(el, cur);
+        } else {
+            const prevOrig = map.get(el);
+            const prevTr = translateStringToRu(prevOrig);
+            if (cur !== prevOrig && cur !== prevTr) {
+                map.set(el, cur);
+            }
         }
         const orig = map.get(el);
         if (currentLang === 'ru') {
@@ -502,12 +553,28 @@ chrome.storage.sync.get(LANG_STORAGE_KEY, (data) => {
 });
 
 let pendingMutationRaf = null;
-const observer = new MutationObserver(() => {
+const dirtyMutationNodes = new Set();
+const observer = new MutationObserver((mutations) => {
     if (isApplyingTranslation || currentLang !== 'ru') return;
-    if (pendingMutationRaf) return;
+    for (const m of mutations) {
+        if (m.type === 'characterData') {
+            if (m.target) dirtyMutationNodes.add(m.target);
+        } else if (m.type === 'childList') {
+            for (const added of m.addedNodes) {
+                dirtyMutationNodes.add(added);
+            }
+        }
+    }
+    if (dirtyMutationNodes.size === 0 || pendingMutationRaf) return;
     pendingMutationRaf = requestAnimationFrame(() => {
         pendingMutationRaf = null;
-        applyTranslationToSubtree(document.body);
+        const nodes = Array.from(dirtyMutationNodes);
+        dirtyMutationNodes.clear();
+        for (const node of nodes) {
+            if (node.isConnected) {
+                applyTranslationToSubtree(node);
+            }
+        }
     });
 });
 observer.observe(document.body, {

@@ -149,7 +149,7 @@ export async function getLoadoutData(forceRefresh) {
         return state._cachedLoadout;
     }
     var now = Date.now();
-    if (now - state._lastLoadoutFetchAt < state.LOADOUT_COOLDOWN_MS) {
+    if (!forceRefresh && state._cachedLoadout && (now - state._lastLoadoutFetchAt < state.LOADOUT_COOLDOWN_MS)) {
         log('Loadout: fetch cooldown active (' + Math.round(state.LOADOUT_COOLDOWN_MS - (now - state._lastLoadoutFetchAt)) + 'ms remaining) — using cached', 'warn');
         return state._cachedLoadout;
     }
@@ -291,7 +291,7 @@ export async function ensureLoadoutForJob(job) {
         }
     }
 
-    var checkLoadout = JSON.parse(JSON.stringify(loadout));
+    var checkLoadout = Object.assign({}, loadout);
     checkLoadout.equippedHardware = targetHw;
     var checkAnalysis = calculateAnalysis(checkLoadout, targetSwIds);
     var computedHackPower = 0;
@@ -314,7 +314,7 @@ export async function ensureLoadoutForJob(job) {
         log('Loadout: hack power insufficient — trying hardware upgrade to boost power');
         var hwUpgrade = findBestHardware(loadout, targetSwIds);
         if (hwUpgrade) {
-            var upgradeLoadout = JSON.parse(JSON.stringify(loadout));
+            var upgradeLoadout = Object.assign({}, loadout);
             upgradeLoadout.equippedHardware = hwUpgrade;
             var upgradeAnalysis = calculateAnalysis(upgradeLoadout, targetSwIds);
             var upgradedPower = 0;
@@ -485,7 +485,7 @@ export async function tryLoadoutSwapForError(errorMsg, job, errorObj) {
                 log('Loadout: no hardware upgrade available — cannot improve hack power' + (serverDefenceRate > 0 ? ' (need ' + serverDefenceRate + ', have ' + currentHackPower + ')' : ''), 'error');
                 return false;
             }
-            var testLoadout = JSON.parse(JSON.stringify(loadout));
+            var testLoadout = Object.assign({}, loadout);
             testLoadout.equippedHardware = betterHw;
             var hwAnalysis = calculateAnalysis(testLoadout, targetSwIds);
             if (!hwAnalysis.canBoot) {
@@ -525,7 +525,7 @@ export async function tryLoadoutSwapForError(errorMsg, job, errorObj) {
             }
         }
 
-        var preCheckLoadout = JSON.parse(JSON.stringify(loadout));
+        var preCheckLoadout = Object.assign({}, loadout);
         preCheckLoadout.equippedHardware = targetHw;
         var preCheck = calculateAnalysis(preCheckLoadout, targetSwIds);
         var projectedPower = 0;
@@ -539,7 +539,7 @@ export async function tryLoadoutSwapForError(errorMsg, job, errorObj) {
         if (serverDefenceRate > 0 && projectedPower < serverDefenceRate) {
             var hwRetry = findBestHardware(loadout, targetSwIds);
             if (hwRetry) {
-                var testLoadout2 = JSON.parse(JSON.stringify(loadout));
+                var testLoadout2 = Object.assign({}, loadout);
                 testLoadout2.equippedHardware = hwRetry;
                 var hwCheck = calculateAnalysis(testLoadout2, targetSwIds);
                 var retryPower = 0;
@@ -610,7 +610,7 @@ export async function tryLoadoutSwapForError(errorMsg, job, errorObj) {
                 log('Loadout: failed to increase decrypt power to required level (' + requiredPower + ') — no better hardware available', 'error');
                 return false;
             }
-            var testLoadout = JSON.parse(JSON.stringify(loadout));
+            var testLoadout = Object.assign({}, loadout);
             testLoadout.equippedHardware = betterHw;
             var hwAnalysis = calculateAnalysis(testLoadout, targetSwIds);
             if (!hwAnalysis.canBoot) {
@@ -656,7 +656,7 @@ export async function tryLoadoutSwapForError(errorMsg, job, errorObj) {
         }
 
         if (isInsufficientPower && requiredPower > 0) {
-            var testLoadout2 = JSON.parse(JSON.stringify(loadout));
+            var testLoadout2 = Object.assign({}, loadout);
             testLoadout2.equippedHardware = targetHw;
             var preCheck = calculateAnalysis(testLoadout2, targetSwIds);
             var sa2 = preCheck.swAnalysis[best.sw.id];
@@ -669,7 +669,7 @@ export async function tryLoadoutSwapForError(errorMsg, job, errorObj) {
                 if (dp2 < requiredPower) {
                     var hwRetry = findBestHardware(loadout, targetSwIds);
                     if (hwRetry) {
-                        var testLoadout3 = JSON.parse(JSON.stringify(loadout));
+                        var testLoadout3 = Object.assign({}, loadout);
                         testLoadout3.equippedHardware = hwRetry;
                         var hwCheck = calculateAnalysis(testLoadout3, targetSwIds);
                         var sa3 = hwCheck.swAnalysis[best.sw.id];
@@ -767,4 +767,5 @@ export function throwMinigameLockError(lockData) {
         lockErr.remainingMs = lockInfo.remainingMs;
         throw lockErr;
     }
+    throw new Error('minigame-locked: Minigame is currently locked');
 }

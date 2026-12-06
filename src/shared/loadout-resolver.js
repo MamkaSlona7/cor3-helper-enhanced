@@ -26,20 +26,24 @@ export function calculateAnalysis(loadout, softwareIds) {
 
     // Supply
     var supply = {};
+    var cpuSpecs = (hw.cpu && hw.cpu.specs) || {};
+    var gpuSpecs = (hw.gpu && hw.gpu.specs) || {};
+    var ramSpecs = (hw.ram && hw.ram.specs) || {};
+    var psuSpecs = (hw.psu && hw.psu.specs) || {};
     if (hw.cpu) {
-        supply.cpu_frequency = hw.cpu.specs.cpuFrequency || 0;
-        supply.cpu_cores = hw.cpu.specs.cpuCores || 0;
+        supply.cpu_frequency = cpuSpecs.cpuFrequency || 0;
+        supply.cpu_cores = cpuSpecs.cpuCores || 0;
     }
     if (hw.gpu) {
-        supply.gpu_power = hw.gpu.specs.gpuPower || 0;
-        supply.gpu_memory = hw.gpu.specs.gpuMemory || 0;
+        supply.gpu_power = gpuSpecs.gpuPower || 0;
+        supply.gpu_memory = gpuSpecs.gpuMemory || 0;
     }
     if (hw.ram) {
-        supply.ram_frequency = hw.ram.specs.ramFrequency || 0;
-        supply.ram_memory = hw.ram.specs.ramMemory || 0;
+        supply.ram_frequency = ramSpecs.ramFrequency || 0;
+        supply.ram_memory = ramSpecs.ramMemory || 0;
     }
     if (hw.psu) {
-        supply.psu_power = hw.psu.specs.psuPower || 0;
+        supply.psu_power = psuSpecs.psuPower || 0;
     }
 
     // Parse all consuming
@@ -69,8 +73,8 @@ export function calculateAnalysis(loadout, softwareIds) {
         demand[rk2] = totalBase + highestMinUplift;
     }
     var psuDemand = 0;
-    if (hw.cpu) psuDemand += hw.cpu.specs.cpuConsuming || 0;
-    if (hw.gpu) psuDemand += hw.gpu.specs.gpuConsuming || 0;
+    if (hw.cpu) psuDemand += cpuSpecs.cpuConsuming || 0;
+    if (hw.gpu) psuDemand += gpuSpecs.gpuConsuming || 0;
     demand.psu_total = psuDemand;
 
     // canBoot
@@ -114,11 +118,12 @@ export function calculateAnalysis(loadout, softwareIds) {
         }
         var specs = normSpecs(sw3);
         var abilities = specs.map(function (sp) {
+            var pArr = sp.power || [0, 0];
             return {
                 type: sp.type,
-                computedPower: Math.floor(sp.power[0] + lowestRatio * (sp.power[1] - sp.power[0])),
-                pMin: sp.power[0],
-                pMax: sp.power[1],
+                computedPower: Math.floor(pArr[0] + lowestRatio * (pArr[1] - pArr[0])),
+                pMin: pArr[0],
+                pMax: pArr[1],
                 serverTypes: sp.serverTypes || null,
                 fileTypes: sp.fileTypes || null
             };
@@ -210,12 +215,17 @@ export function findBestHardware(loadout, softwareIds) {
         equippedHardware: null
     };
     for (var ci = 0; ci < byCat.CPU.length; ci++) {
+        var cpuC = byCat.CPU[ci];
+        var cpuS = cpuC.specs || {};
         for (var gi = 0; gi < byCat.GPU.length; gi++) {
-            var psuNeed = (byCat.CPU[ci].specs.cpuConsuming || 0) + (byCat.GPU[gi].specs.gpuConsuming || 0);
+            var gpuG = byCat.GPU[gi];
+            var gpuS = gpuG.specs || {};
+            var psuNeed = (cpuS.cpuConsuming || 0) + (gpuS.gpuConsuming || 0);
             for (var pi = 0; pi < byCat.PSU.length; pi++) {
-                if ((byCat.PSU[pi].specs.psuPower || 0) < psuNeed) continue;
+                var psuP = byCat.PSU[pi];
+                if (((psuP.specs && psuP.specs.psuPower) || 0) < psuNeed) continue;
                 for (var rmi = 0; rmi < byCat.RAM.length; rmi++) {
-                    var testHw = { cpu: byCat.CPU[ci], gpu: byCat.GPU[gi], ram: byCat.RAM[rmi], psu: byCat.PSU[pi] };
+                    var testHw = { cpu: cpuC, gpu: gpuG, ram: byCat.RAM[rmi], psu: psuP };
                     testLoadout.equippedHardware = testHw;
                     var analysis = calculateAnalysis(testLoadout, softwareIds);
                     if (!analysis.canBoot) continue;
@@ -250,7 +260,7 @@ export function findRemovableSoftware(loadout, swIds, protectedId) {
         if (equipped[i].id === protectedId) continue;
         if (swIds.indexOf(equipped[i].id) < 0) continue;
         var specs = normSpecs(equipped[i]);
-        var hasOnlySearch = specs.every(function (s) { return s.type === 'SEARCH'; });
+        var hasOnlySearch = specs.length > 0 && specs.every(function (s) { return s.type === 'SEARCH'; });
         removable.push({ id: equipped[i].id, tier: equipped[i].tier || 0, onlySearch: hasOnlySearch });
     }
     removable.sort(function (a, b) {

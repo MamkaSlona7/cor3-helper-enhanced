@@ -14,8 +14,11 @@ async function keepWorkerAlive() {
             await chrome.tabs.sendMessage(tab.id, { action: "keepWorkerAlive" });
         }
     } catch (e) {
-        console.log('[COR3 Helper] Keep-alive failed:', e);
-        cor3LogError('background.js', e, { action: 'keepWorkerAlive' });
+        const msg = e && e.message ? e.message : String(e);
+        if (!msg.includes('Receiving end does not exist') && !msg.includes('No tab')) {
+            console.log('[COR3 Helper] Keep-alive failed:', e);
+            cor3LogError('background.js', e, { action: 'keepWorkerAlive' });
+        }
     }
 }
 keepWorkerAlive();

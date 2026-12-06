@@ -58,12 +58,17 @@ window.addEventListener('unhandledrejection', (e) => {
     }
 });
 
-// Clean up auto-jobs state on page reload — always start fresh
+// Clean up auto-jobs and auto-valuable state on page reload — always start fresh
 // (autoJobsLockedJobs is preserved — the solver reads and clears it on next start)
-chrome.storage.local.remove('initialFetchDoneAt');
-chrome.storage.local.get('autoJobsRunning', (data) => {
-    if (data.autoJobsRunning) {
-        console.log('[COR3 Helper] Page reloaded — clearing stale auto-jobs state');
-        chrome.storage.local.set({ autoJobsRunning: false, autoJobsQueue: [] });
+chrome.storage.local.remove(['initialFetchDoneAt', 'forceMaintenanceInProgress']);
+chrome.storage.local.get(['autoJobsRunning', 'valuableSearchRunning', 'valuableSellerRunning'], (data) => {
+    if (data.autoJobsRunning || data.valuableSearchRunning || data.valuableSellerRunning) {
+        console.log('[COR3 Helper] Page reloaded — clearing stale automation state');
+        chrome.storage.local.set({
+            autoJobsRunning: false,
+            autoJobsQueue: [],
+            valuableSearchRunning: false,
+            valuableSellerRunning: false
+        });
     }
 });

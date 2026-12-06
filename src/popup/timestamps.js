@@ -1,4 +1,4 @@
-import { showLastUpdated } from './utils.js';
+import { formatTimeAgo } from './utils.js';
 
 const dailyLastUpdated = document.getElementById('dailyLastUpdated');
 const coreMarketLastUpdated = document.getElementById('coreMarketLastUpdated');
@@ -13,17 +13,29 @@ const archivedExpLastUpdated = document.getElementById('archivedExpLastUpdated')
 const mercenariesLastUpdated = document.getElementById('mercenariesLastUpdated');
 const loadoutLastUpdated = document.getElementById('loadoutLastUpdated');
 
+const TIMESTAMP_PAIRS = [
+    [dailyLastUpdated, 'dailyOpsUpdatedAt'],
+    [coreMarketLastUpdated, 'marketDataUpdatedAt'],
+    [darkMarketLastUpdated, 'darkMarketDataUpdatedAt'],
+    [soyuzMarketLastUpdated, 'soyuzMarketDataUpdatedAt'],
+    [usolMarketLastUpdated, 'usolMarketDataUpdatedAt'],
+    [expeditionLastUpdated, 'expeditionsDataUpdatedAt'],
+    [decisionLastUpdated, 'expeditionsDataUpdatedAt'],
+    [personalDroneLastUpdated, 'expeditionsDataUpdatedAt'],
+    [inventoryLastUpdated, 'stashDataUpdatedAt'],
+    [archivedExpLastUpdated, 'archivedExpeditionsUpdatedAt'],
+    [mercenariesLastUpdated, 'mercenariesUpdatedAt'],
+    [loadoutLastUpdated, 'loadoutUpdatedAt']
+];
+
+const UNIQUE_TS_KEYS = Array.from(new Set(TIMESTAMP_PAIRS.map(([, k]) => k)));
+
 export function refreshAllTimestamps() {
-    showLastUpdated(dailyLastUpdated, 'dailyOpsUpdatedAt');
-    showLastUpdated(coreMarketLastUpdated, 'marketDataUpdatedAt');
-    showLastUpdated(darkMarketLastUpdated, 'darkMarketDataUpdatedAt');
-    showLastUpdated(soyuzMarketLastUpdated, 'soyuzMarketDataUpdatedAt');
-    showLastUpdated(usolMarketLastUpdated, 'usolMarketDataUpdatedAt');
-    showLastUpdated(expeditionLastUpdated, 'expeditionsDataUpdatedAt');
-    showLastUpdated(decisionLastUpdated, 'expeditionsDataUpdatedAt');
-    showLastUpdated(personalDroneLastUpdated, 'expeditionsDataUpdatedAt');
-    if (inventoryLastUpdated) showLastUpdated(inventoryLastUpdated, 'stashDataUpdatedAt');
-    if (archivedExpLastUpdated) showLastUpdated(archivedExpLastUpdated, 'archivedExpeditionsUpdatedAt');
-    if (mercenariesLastUpdated) showLastUpdated(mercenariesLastUpdated, 'mercenariesUpdatedAt');
-    if (loadoutLastUpdated) showLastUpdated(loadoutLastUpdated, 'loadoutUpdatedAt');
+    chrome.storage.local.get(UNIQUE_TS_KEYS, (result) => {
+        for (const [el, key] of TIMESTAMP_PAIRS) {
+            if (!el) continue;
+            const ts = result[key];
+            el.textContent = ts ? formatTimeAgo(ts) : '';
+        }
+    });
 }

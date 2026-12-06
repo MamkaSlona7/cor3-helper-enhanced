@@ -1,5 +1,10 @@
 // Expedition-related functions: request, respond, archive, mercs, launch, collect
-import { USOL_MARKET_ID, USOL_SERVER_ID } from './state.js';
+import {
+    HOME_MARKET_ID,
+    DARK_MARKET_ID, DARK_SERVER_ID,
+    SOYUZ_MARKET_ID, SOYUZ_SERVER_ID,
+    USOL_MARKET_ID, USOL_SERVER_ID
+} from './state.js';
 import { wsSend, enterRooms, humanDelay, queueRetryOp } from './ws-send.js';
 import { __cor3FetchMapData, __cor3FindPathsToServer, __cor3EnsureServerAccess, __cor3WaitForMsg, __cor3PostUnreachable } from './market-requests.js';
 
@@ -102,6 +107,7 @@ window.__cor3RequestMercenaries = function (marketId, callback) {
         window.removeEventListener('message', onCoreData);
         clearTimeout(coreTimer);
         coreMercAbort = null;
+        if (callback) { var cb = callback; callback = null; cb(); }
     };
 
     var getMercs = '42["event",{"event":{"name":"expeditions","action":"get.mercenaries"},"data":{"marketId":"' + mid + '"}}]';
@@ -509,9 +515,11 @@ window.__cor3RequestUsolMercenaries = function (callback) {
 window.__cor3LaunchExpedition = function (configData) {
     console.log('[COR3 Helper] Launching expedition with config:', configData);
     var marketId = configData.marketId;
-    var needsEndpoint = marketId && marketId !== '019d3ea4-85bd-7389-904d-8f7c85841134'; // not HOME
+    var needsEndpoint = marketId && marketId !== HOME_MARKET_ID; // not HOME
     var serverId = null;
     if (marketId === USOL_MARKET_ID) serverId = USOL_SERVER_ID;
+    else if (marketId === DARK_MARKET_ID) serverId = DARK_SERVER_ID;
+    else if (marketId === SOYUZ_MARKET_ID) serverId = SOYUZ_SERVER_ID;
 
     function doConfigureAndLaunch() {
         var configureMsg = '42["event",{"event":{"name":"expeditions","action":"configure"},"data":' + JSON.stringify(configData) + '}]';

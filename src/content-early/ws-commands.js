@@ -120,7 +120,7 @@ window.__cor3AutoJobGetTransit = function (serverId) {
 };
 window.__cor3AutoJobTransitAdd = function (serverId, ip, description) {
     description = description || '';
-    var msg = '42["event",{"event":{"name":"sai","action":"transit.add"},"data":{"serverId":"' + serverId + '","ip":"' + ip + '","description":"' + description + '"}}]';
+    var msg = '42["event",' + JSON.stringify({ event: { name: 'sai', action: 'transit.add' }, data: { serverId: serverId, ip: ip, description: description } }) + ']';
     wsSend(msg);
 };
 window.__cor3AutoJobOpenFolder = function (folderId) {
@@ -144,7 +144,7 @@ window.__cor3AutoJobFileDelete = function (serverId, fileId) {
     wsSend(msg);
 };
 window.__cor3AutoJobFileUpload = function (serverId, name, sizeMb) {
-    var msg = '42["event",{"event":{"name":"sai","action":"file.upload"},"data":{"serverId":"' + serverId + '","name":"' + name + '","sizeMb":' + (sizeMb || 0) + '}}]';
+    var msg = '42["event",' + JSON.stringify({ event: { name: 'sai', action: 'file.upload' }, data: { serverId: serverId, name: name, sizeMb: sizeMb || 0 } }) + ']';
     wsSend(msg);
 };
 window.__cor3AutoJobTransitRemove = function (serverId, ip) {

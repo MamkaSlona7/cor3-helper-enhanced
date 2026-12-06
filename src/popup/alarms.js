@@ -194,22 +194,26 @@ testAlarmBtn.addEventListener('mouseup', () => { clearTimeout(_devTcHoldTimer); 
 testAlarmBtn.addEventListener('mouseleave', () => { clearTimeout(_devTcHoldTimer); });
 testAlarmBtn.addEventListener('click', async () => {
     if (_devTcHoldTriggered) return;
-    const tab = await getCor3Tab();
-    if (tab) {
-        chrome.tabs.sendMessage(tab.id, {
-            action: "testAlarm",
-            volume: parseInt(alarmVolumeSlider.value),
-            continuous: alarmContinuous.checked
-        });
-    }
+    try {
+        const tab = await getCor3Tab();
+        if (tab) {
+            await chrome.tabs.sendMessage(tab.id, {
+                action: "testAlarm",
+                volume: parseInt(alarmVolumeSlider.value),
+                continuous: alarmContinuous.checked
+            });
+        }
+    } catch (e) {}
 });
 
 stopAllAlarmsBtn.addEventListener('click', async () => {
-    const tab = await getCor3Tab();
-    if (tab) {
-        chrome.tabs.sendMessage(tab.id, { action: "stopAlarm" });
-        stopAllAlarmsBtn.style.display = 'none';
-    }
+    try {
+        const tab = await getCor3Tab();
+        if (tab) {
+            await chrome.tabs.sendMessage(tab.id, { action: "stopAlarm" });
+            stopAllAlarmsBtn.style.display = 'none';
+        }
+    } catch (e) {}
 });
 
 chrome.runtime.onMessage.addListener((request) => {

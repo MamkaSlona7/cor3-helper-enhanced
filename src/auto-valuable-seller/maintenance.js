@@ -60,20 +60,21 @@ export async function forceMaintenanceBatch(servers) {
     setForceMaintenanceRunning(true);
     setRunning(true);
 
-    if (!serverMap.isReady()) {
-        sendCmd('get.map', {});
-        try {
-            await waitForEvent('COR3_WS_MAP_DATA', 5000);
-        } catch (e) {}
-    }
-    servers.sort(function (a, b) { return getServerPathLength(b.id) - getServerPathLength(a.id); });
-    var serverIds = servers.map(function (s) { return s.id; });
-    log('\ud83d\udd27 Batch force maintenance: ' + servers.length + ' server(s) \u2014 order: ' + servers.map(function (s) { return s.name; }).join(', '));
-
     var completed = 0;
     var failed = [];
 
-    for (var i = 0; i < servers.length; i++) {
+    try {
+        if (!serverMap.isReady()) {
+            sendCmd('get.map', {});
+            try {
+                await waitForEvent('COR3_WS_MAP_DATA', 5000);
+            } catch (e) {}
+        }
+        servers.sort(function (a, b) { return getServerPathLength(b.id) - getServerPathLength(a.id); });
+        var serverIds = servers.map(function (s) { return s.id; });
+        log('\ud83d\udd27 Batch force maintenance: ' + servers.length + ' server(s) \u2014 order: ' + servers.map(function (s) { return s.name; }).join(', '));
+
+        for (var i = 0; i < servers.length; i++) {
         if (!running || !_forceMaintenanceRunning) {
             log('Batch force maintenance cancelled', 'warn');
             break;
@@ -193,10 +194,13 @@ export async function forceMaintenanceBatch(servers) {
 
     log('\ud83d\udd27 Batch force maintenance complete: ' + completed + '/' + servers.length + ' succeeded' + (failed.length > 0 ? ' \u2014 failed: ' + failed.join(', ') : ''), completed === servers.length ? 'success' : 'warn');
 
-    await delay(1500);
-    await fetchMaintenanceData();
-
-    setForceMaintenanceRunning(false);
-    setRunning(false);
-    window.postMessage({ type: 'COR3_VALUABLE_FORCE_MAINT_DONE', success: failed.length === 0 }, '*');
+    if (running && _forceMaintenanceRunning) {
+        await delay(1500);
+        await fetchMaintenanceData();
+    }
+    } finally {
+        setForceMaintenanceRunning(false);
+        setRunning(false);
+        window.postMessage({ type: 'COR3_VALUABLE_FORCE_MAINT_DONE', success: failed.length === 0 }, '*');
+    }
 }

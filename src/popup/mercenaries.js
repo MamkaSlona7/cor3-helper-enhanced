@@ -3,7 +3,7 @@ import { _h, _noData, _clearEl, _safeSetHtml } from './dom-helpers.js';
 import { getCor3Tab, waitForStorageKey } from './utils.js';
 import { refreshAllTimestamps } from './timestamps.js';
 import { state } from './state.js';
-import { findMaintenanceBlocker } from '../shared/server-map.js';
+import { resolveMarketAvailability } from '../shared/server-map.js';
 import { loadExpeditions } from './expeditions.js';
 
 const mercenariesSectionToggle = document.getElementById('mercenariesSectionToggle');
@@ -107,7 +107,7 @@ function saveAutoSendMercSettings() {
         chrome.storage.sync.get('autoSendMerc', (data) => {
             const existing = data.autoSendMerc || {};
             const isEnabling = autoSendMercenaryToggle.checked;
-            console.log("saveAutoSendMercSettings: " + autoChooseMercToggle.checked);
+            console.log("saveAutoSendMercSettings: " + (autoChooseMercToggle ? autoChooseMercToggle.checked : false));
             chrome.storage.sync.set({
                 autoSendMerc: {
                     enabled: isEnabling,
@@ -215,8 +215,8 @@ export async function loadMercenaries() {
     }
     attachConfigs(mercenariesData);
     attachConfigs(usolMercenariesData);
-    const usolB = usolMarketAvailable === false ? null : findMaintenanceBlocker(serverMaintenanceMap, 'usol');
-    renderMercenaries(mercenariesData, usolMercenariesData, usolB ? false : usolMarketAvailable, usolB ? usolB.maintenanceEndsAt : usolMarketMaintenanceEndsAt, usolB ? usolB.blockerName : usolMarketBlockerServer);
+    const usolState = resolveMarketAvailability(usolMarketAvailable, usolMarketMaintenanceEndsAt, usolMarketBlockerServer, serverMaintenanceMap, 'usol');
+    renderMercenaries(mercenariesData, usolMercenariesData, usolState.available, usolState.endsAt, usolState.blocker);
     refreshAllTimestamps();
 }
 
@@ -310,6 +310,7 @@ function buildMercCard(merc, isElite) {
 function renderMercenaries(coreData, usolData, usolAvailable, usolMaintenanceEndsAt, usolBlockerServer) {
     if (!mercenariesContainer) return;
     _clearEl(mercenariesContainer);
+    Object.keys(mercRestTimers).forEach(k => delete mercRestTimers[k]);
 
     if (usolAvailable === false) {
         let timerHtml = '';
@@ -472,6 +473,9 @@ chrome.storage.onChanged.addListener((changes, area) => {
             mercWarning.style.color = 'var(--accent-orange)';
             mercWarning.style.background = 'rgba(255,160,0,0.15)';
             mercWarning.style.display = '';
+        } else if (mercWarning) {
+            mercWarning.textContent = '';
+            mercWarning.style.display = 'none';
         }
     }
 });

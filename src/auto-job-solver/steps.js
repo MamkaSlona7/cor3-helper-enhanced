@@ -40,10 +40,10 @@ async function _sendSetEndpoint(serverId) {
 }
 
 // Step: Set endpoint to target server, with path-through hack on failure
-export async function stepSetEndpoint(serverId) {
+export async function stepSetEndpoint(serverId, force) {
     var endpointLabel = getServerNameById(serverId) || serverId;
 
-    if (state._lastEndpointServerId === serverId) {
+    if (!force && state._lastEndpointServerId === serverId) {
         log('Endpoint already set to ' + endpointLabel + ' — skipping duplicate set.endpoint');
         return;
     }
@@ -143,8 +143,9 @@ export async function stepSetEndpoint(serverId) {
 
     if (raceResult.timeout) {
         log('Endpoint set timeout (may already be set)', 'warn');
+    } else {
+        state._lastEndpointServerId = serverId;
     }
-    state._lastEndpointServerId = serverId;
     await delay(humanDelay());
 }
 
@@ -496,9 +497,9 @@ export async function stepCompleteJob(job) {
                     log('Market not reachable during job.complete — re-setting endpoint and retrying (' + completeRetries + '/' + MAX_COMPLETE_RETRIES + ')', 'warn');
                     await delay(1500);
                     var marketName = getMarketNameById(job.marketId);
-                    if (marketName === 'D4RK') await stepSetEndpoint(DARK_MARKET_SERVER_ID);
-                    else if (marketName === 'SOYUZ') await stepSetEndpoint(SOYUZ_MARKET_SERVER_ID);
-                    else if (marketName === 'USOL') await stepSetEndpoint(USOL_MARKET_SERVER_ID);
+                    if (marketName === 'D4RK') await stepSetEndpoint(DARK_MARKET_SERVER_ID, true);
+                    else if (marketName === 'SOYUZ') await stepSetEndpoint(SOYUZ_MARKET_SERVER_ID, true);
+                    else if (marketName === 'USOL') await stepSetEndpoint(USOL_MARKET_SERVER_ID, true);
                     await delay(500);
                     continue;
                 }

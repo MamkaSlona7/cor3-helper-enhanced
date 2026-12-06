@@ -166,8 +166,8 @@ async function autoCheckWebsiteUpdated() {
             if (comparison < 0) {
                 systemVersionNotice.textContent = '⚠️ You are lagging behind in progress!';
                 systemVersionNotice.style.display = 'block';
-                webVersionData.textContent = 'Aim for ' + remote.system + ' system version!';
-                webVersionData.style.display = 'block';
+                systemVersionData.textContent = 'Aim for ' + remote.system + ' system version!';
+                systemVersionData.style.display = 'block';
             }
         }
 

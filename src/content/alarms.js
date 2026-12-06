@@ -130,7 +130,11 @@ export function getTimerRemainingSeconds(timerSource) {
     });
 }
 
+let _checkingAlarms = false;
+
 export async function checkAlarms() {
+    if (_checkingAlarms) return;
+    _checkingAlarms = true;
     try {
         if (!isContextValid()) return;
         for (const alarm of alarms) {
@@ -151,6 +155,8 @@ export async function checkAlarms() {
         }
     } catch (e) {
         if (e.message && e.message.includes('Extension context invalidated')) return;
+    } finally {
+        _checkingAlarms = false;
     }
 }
 

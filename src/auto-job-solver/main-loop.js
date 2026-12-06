@@ -326,20 +326,27 @@ export async function processQueue() {
                 job.maintenanceEndsAt = null;
                 log('⚠️ Job skipped (unreachable): ' + job.name + ' — ' + errText, 'warn');
             } else if (e.message && (e.message.includes('internal-error') || e.message.includes('Internal server error'))) {
-                job.status = 'pending';
-                job.error = null;
-                log('⚠️ Internal server error on job: ' + job.name + ' — delaying entire process for 5 minutes before retrying...', 'warn');
-                updateTracker();
-                for (var waitMin = 5; waitMin > 0 && !state.abortFlag; waitMin--) {
-                    log('⏳ Waiting ' + waitMin + ' minute(s) before resuming...', 'info');
-                    await delay(60000);
+                job._internalErrorRetries = (job._internalErrorRetries || 0) + 1;
+                if (job._internalErrorRetries > 2) {
+                    job.status = 'failed';
+                    job.error = 'Internal server error (max retries exceeded)';
+                    log('❌ Job failed (internal server error after ' + job._internalErrorRetries + ' attempts): ' + job.name, 'error');
+                } else {
+                    job.status = 'pending';
+                    job.error = null;
+                    log('⚠️ Internal server error on job: ' + job.name + ' (retry ' + job._internalErrorRetries + '/2) — delaying entire process for 5 minutes before retrying...', 'warn');
+                    updateTracker();
+                    for (var waitMin = 5; waitMin > 0 && !state.abortFlag; waitMin--) {
+                        log('⏳ Waiting ' + waitMin + ' minute(s) before resuming...', 'info');
+                        await delay(60000);
+                    }
+                    if (!state.abortFlag) {
+                        log('Resuming after internal server error delay — retrying job: ' + job.name);
+                        i--;
+                    }
+                    state._currentJobRef = null;
+                    continue;
                 }
-                if (!state.abortFlag) {
-                    log('Resuming after internal server error delay — retrying job: ' + job.name);
-                    i--;
-                }
-                state._currentJobRef = null;
-                continue;
             } else if (e.message && (e.message.includes('Timeout') || e.message.includes('timed out') || e.message.includes('timeout'))) {
                 job.status = 'skipped';
                 job.error = errText + ' (will retry next run)';

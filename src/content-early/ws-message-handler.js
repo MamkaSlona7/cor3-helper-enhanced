@@ -4,7 +4,7 @@ import {
     setTokenExpiredFlag, bumpMarketRefreshAbortId,
     USOL_MARKET_ID
 } from './state.js';
-import { queueRetryOp, humanDelay } from './ws-send.js';
+import { wsSend, queueRetryOp, humanDelay, clearWsSendQueue, clearJoinedRooms } from './ws-send.js';
 
 // Forward declaration — set by index.js after market-requests is loaded
 let __cor3PostUnreachable = null;
@@ -36,6 +36,8 @@ export function handleWsMessage(rawData, socket) {
     if (eventName === 'error' && payload && payload.message === 'token-expired') {
         console.log('[COR3 Helper] Token expired detected — closing sockets to force reconnect');
         setTokenExpiredFlag(true);
+        clearWsSendQueue();
+        clearJoinedRooms();
         // Abort all in-flight market refreshes by bumping the abort ID
         var newAbortId = bumpMarketRefreshAbortId();
         console.log('[COR3 Helper] Bumped market refresh abort ID to', newAbortId);
@@ -255,6 +257,17 @@ export function handleWsMessage(rawData, socket) {
             return;
         }
 
+        // Catch-all for any other launch error so it never falls through as a successful launch
+        if (payload.error) {
+            var otherLaunchErr = payload.error.message || 'unknown-launch-error';
+            console.log('[COR3 Helper] Expedition launch failed:', otherLaunchErr);
+            window.postMessage({
+                type: 'COR3_WS_EXPEDITION_LAUNCH_ERROR',
+                error: otherLaunchErr
+            }, '*');
+            return;
+        }
+
         // Successful launch
         window.postMessage({
             type: 'COR3_WS_EXPEDITION_LAUNCHED',
@@ -354,14 +367,15 @@ export function handleWsMessage(rawData, socket) {
             var jobsMarketId = window.__cor3CurrentMarketFetch;
             var jobsType = resolveMarketType(jobsMarketId);
             var jobsCacheKey = marketCacheKey(jobsType);
-            if (window[jobsCacheKey]) {
-                window[jobsCacheKey].jobs = payload.data.jobs || [];
-                window[jobsCacheKey].recentJobs = payload.data.recentJobs || [];
-                window[jobsCacheKey].nextJobsResetAt = payload.data.nextJobsResetAt || window[jobsCacheKey].nextJobsResetAt;
-                postMarketUpdate(jobsType, window[jobsCacheKey]);
-                // Signal that this market's data is fully loaded
-                window.postMessage({ type: 'COR3_MARKET_FETCH_COMPLETE', marketId: jobsMarketId, marketType: jobsType }, '*');
+            if (!window[jobsCacheKey]) {
+                window[jobsCacheKey] = {};
             }
+            window[jobsCacheKey].jobs = payload.data.jobs || [];
+            window[jobsCacheKey].recentJobs = payload.data.recentJobs || [];
+            window[jobsCacheKey].nextJobsResetAt = payload.data.nextJobsResetAt || window[jobsCacheKey].nextJobsResetAt;
+            postMarketUpdate(jobsType, window[jobsCacheKey]);
+            // Signal that this market's data is fully loaded
+            window.postMessage({ type: 'COR3_MARKET_FETCH_COMPLETE', marketId: jobsMarketId, marketType: jobsType }, '*');
         }
 
         // Legacy: handle market responses without action (for backwards compatibility)

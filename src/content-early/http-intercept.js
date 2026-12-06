@@ -143,7 +143,7 @@ export function installHttpIntercept() {
     const OrigXHRSend = XMLHttpRequest.prototype.send;
     const OrigXHRSetHeader = XMLHttpRequest.prototype.setRequestHeader;
     XMLHttpRequest.prototype.open = function () {
-        this.__cor3Url = arguments[1] || '';
+        this.__cor3Url = arguments[1] != null ? String(arguments[1]) : '';
         return OrigXHROpen.apply(this, arguments);
     };
     XMLHttpRequest.prototype.setRequestHeader = function (name, value) {
@@ -158,7 +158,8 @@ export function installHttpIntercept() {
     // Intercept XHR responses from Socket.IO polling transport
     XMLHttpRequest.prototype.send = function () {
         var xhr = this;
-        if (xhr.__cor3Url && xhr.__cor3Url.includes('socket.io') && xhr.__cor3Url.includes('transport=polling')) {
+        if (xhr.__cor3Url && xhr.__cor3Url.includes('socket.io') && xhr.__cor3Url.includes('transport=polling') && !xhr.__cor3PollingListenerAdded) {
+            xhr.__cor3PollingListenerAdded = true;
             xhr.addEventListener('load', function () {
                 try {
                     if (xhr.responseText) {

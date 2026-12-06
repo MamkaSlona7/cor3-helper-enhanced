@@ -170,56 +170,63 @@
 
 	// --- Watcher (continuously watches for SimpleDecrypt app to appear) --------
 
+	var simpleDecryptRunGen = 0;
+
 	async function watchForSimpleDecrypt() {
+		var myGen = ++simpleDecryptRunGen;
 		console.log(
 			'%c\uD83D\uDD13 [COR3 Helper] Simple Decrypt solver watching for minigame...',
 			'color: #888; font-style: italic'
 		);
 
-		while (!window.__simpleDecryptSolverAbort) {
-			await sleep(200);
+		try {
+			while (!window.__simpleDecryptSolverAbort && myGen === simpleDecryptRunGen) {
+				await sleep(200);
+				if (window.__simpleDecryptSolverAbort || myGen !== simpleDecryptRunGen) break;
 
-			const app = findSimpleDecryptApp();
-			if (app) {
-				console.log(
-					'%c\uD83D\uDD13 [COR3 Helper] Simple Decrypt game detected in DOM!',
-					'color: #4ec9f3; font-weight: bold'
-				);
-
-				// Wait briefly for game to initialize
-				await sleep(150);
-
-				if (window.__simpleDecryptSolverAbort) break;
-
-				await solveSimpleDecrypt();
-
-				if (window.__simpleDecryptSolverAbort) break;
-
-				// Wait for the game app to be removed from DOM
-				console.log(
-					'%c\u23f3 [COR3 Helper] Waiting for Simple Decrypt game to close...',
-					'color: #888; font-style: italic'
-				);
-				while (!window.__simpleDecryptSolverAbort && findSimpleDecryptApp()) {
-					await sleep(100);
-				}
-
-				if (!window.__simpleDecryptSolverAbort) {
+				const app = findSimpleDecryptApp();
+				if (app) {
 					console.log(
-						'%c\uD83D\uDD13 [COR3 Helper] Simple Decrypt game closed. Watching for next one...',
+						'%c\uD83D\uDD13 [COR3 Helper] Simple Decrypt game detected in DOM!',
+						'color: #4ec9f3; font-weight: bold'
+					);
+
+					// Wait briefly for game to initialize
+					await sleep(150);
+
+					if (window.__simpleDecryptSolverAbort || myGen !== simpleDecryptRunGen) break;
+
+					await solveSimpleDecrypt();
+
+					if (window.__simpleDecryptSolverAbort || myGen !== simpleDecryptRunGen) break;
+
+					// Wait for the game app to be removed from DOM
+					console.log(
+						'%c\u23f3 [COR3 Helper] Waiting for Simple Decrypt game to close...',
 						'color: #888; font-style: italic'
 					);
+					while (!window.__simpleDecryptSolverAbort && myGen === simpleDecryptRunGen && findSimpleDecryptApp()) {
+						await sleep(100);
+					}
+
+					if (!window.__simpleDecryptSolverAbort && myGen === simpleDecryptRunGen) {
+						console.log(
+							'%c\uD83D\uDD13 [COR3 Helper] Simple Decrypt game closed. Watching for next one...',
+							'color: #888; font-style: italic'
+						);
+					}
 				}
 			}
+		} finally {
+			if (myGen === simpleDecryptRunGen) {
+				window.__simpleDecryptSolverActive = false;
+				window.__simpleDecryptSolverAbort = false;
+				console.log(
+					'%c\uD83D\uDED1 [COR3 Helper] Simple Decrypt solver stopped.',
+					'color: #ff5555; font-weight: bold'
+				);
+			}
 		}
-
-		// Cleanup when aborted
-		window.__simpleDecryptSolverActive = false;
-		window.__simpleDecryptSolverAbort = false;
-		console.log(
-			'%c\uD83D\uDED1 [COR3 Helper] Simple Decrypt solver stopped.',
-			'color: #ff5555; font-weight: bold'
-		);
 	}
 
 	// Listen for start/stop messages from content.js
@@ -227,6 +234,8 @@
 		if (event.source !== window) return;
 		if (event.data && event.data.type === 'COR3_STOP_SIMPLE_DECRYPT_SOLVER') {
 			window.__simpleDecryptSolverAbort = true;
+			simpleDecryptRunGen++;
+			window.__simpleDecryptSolverActive = false;
 		}
 		if (event.data && event.data.type === 'COR3_START_SIMPLE_DECRYPT_SOLVER') {
 			if (!window.__simpleDecryptSolverActive) {

@@ -60,12 +60,19 @@ setInterval(() => {
         _marketRefreshInProgress = true;
         console.log('[COR3 Helper] Auto Update Markets: triggering periodic 10-min refresh');
         window.postMessage({ type: 'COR3_REFRESH_ALL_MARKETS_SEQ' }, '*');
-        setTimeout(() => { _marketRefreshInProgress = false; _automationFinish('auto-update-markets'); }, 30000);
+        let done = false;
+        function finishPeriodic() {
+            if (done) return;
+            done = true;
+            window.removeEventListener('message', onDone);
+            clearTimeout(tmr);
+            _marketRefreshInProgress = false;
+            _automationFinish('auto-update-markets');
+        }
+        const tmr = setTimeout(finishPeriodic, 30000);
         function onDone(evt) {
             if (evt.data && evt.data.type === 'COR3_ALL_MARKETS_REFRESHED') {
-                window.removeEventListener('message', onDone);
-                _marketRefreshInProgress = false;
-                _automationFinish('auto-update-markets');
+                finishPeriodic();
             }
         }
         window.addEventListener('message', onDone);

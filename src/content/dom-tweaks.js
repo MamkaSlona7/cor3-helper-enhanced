@@ -63,17 +63,27 @@ export function showNetworkFogVideos() {
     });
 }
 
+let networkFogObserverTimer = null;
+
 export function startNetworkFogObserver() {
     if (networkFogObserver) return;
     networkFogObserver = new MutationObserver(() => {
-        if (isNetworkMapVisible()) {
-            hideNetworkFogVideos();
-        }
+        if (networkFogObserverTimer) return;
+        networkFogObserverTimer = setTimeout(() => {
+            networkFogObserverTimer = null;
+            if (isNetworkMapVisible()) {
+                hideNetworkFogVideos();
+            }
+        }, 150);
     });
     networkFogObserver.observe(document.body, { childList: true, subtree: true });
 }
 
 export function stopNetworkFogObserver() {
+    if (networkFogObserverTimer) {
+        clearTimeout(networkFogObserverTimer);
+        networkFogObserverTimer = null;
+    }
     if (networkFogObserver) {
         networkFogObserver.disconnect();
         networkFogObserver = null;

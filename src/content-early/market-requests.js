@@ -275,6 +275,7 @@ function __cor3MarketPathThroughRetry(marketType, onDone) {
     var cfg = MARKET_CONFIG[marketType];
     if (!cfg) { if (onDone) onDone(); return; }
     var label = marketType.toUpperCase();
+    var myAbortId = getMarketRefreshAbortId();
     function finishPathThrough() { if (onDone) { var fn = onDone; onDone = null; fn(); } }
     if (window.__cor3InitialFetchInProgress) {
         console.log('[COR3 Helper] Path-through: skipping ' + label + ' dynamic pathing during initial page load');
@@ -286,6 +287,11 @@ function __cor3MarketPathThroughRetry(marketType, onDone) {
     console.log('[COR3 Helper] Path-through: fetching network map for ' + label + ' dynamic pathing');
 
     __cor3FetchMapData().then(function (mapData) {
+        if (myAbortId !== getMarketRefreshAbortId()) {
+            window[cfg.flag] = false;
+            finishPathThrough();
+            return;
+        }
         if (!mapData) {
             window[cfg.flag] = false;
             console.log('[COR3 Helper] Path-through: map data timeout — aborting ' + label);
@@ -336,6 +342,11 @@ function __cor3MarketPathThroughRetry(marketType, onDone) {
 
             var stepIdx = 0;
             function nextStep() {
+                if (myAbortId !== getMarketRefreshAbortId()) {
+                    window[cfg.flag] = false;
+                    finishPathThrough();
+                    return;
+                }
                 if (stepIdx >= intermediates.length) {
                     retryTargetEndpoint();
                     return;
@@ -565,7 +576,11 @@ window.__cor3RequestDarkMarket = function (callback) {
             window.removeEventListener('message', onDarkEndpoint);
             clearTimeout(darkEpTimer);
             window.__cor3DarkMarketPending = false;
-            fetchDarkBatch(callback);
+            if (evt.data.success === false) {
+                __cor3MarketPathThroughRetry('dark', callback);
+            } else {
+                fetchDarkBatch(callback);
+            }
         }
         if (evt.data && evt.data.type === 'COR3_WS_DARK_MARKET_UNREACHABLE') {
             handled = true;
@@ -673,7 +688,11 @@ window.__cor3RequestSoyuzMarket = function (callback) {
             window.removeEventListener('message', onSoyuzEndpoint);
             clearTimeout(soyuzEpTimer);
             window.__cor3SoyuzMarketPending = false;
-            fetchSoyuzBatch(callback);
+            if (evt.data.success === false) {
+                __cor3MarketPathThroughRetry('soyuz', callback);
+            } else {
+                fetchSoyuzBatch(callback);
+            }
         }
         if (evt.data && evt.data.type === 'COR3_WS_SOYUZ_MARKET_UNREACHABLE') {
             handled = true;
@@ -776,7 +795,11 @@ window.__cor3RequestUsolMarket = function (callback) {
             window.removeEventListener('message', onUsolEndpoint);
             clearTimeout(usolEpTimer);
             window.__cor3UsolMarketPending = false;
-            fetchUsolBatch(callback);
+            if (evt.data.success === false) {
+                __cor3MarketPathThroughRetry('usol', callback);
+            } else {
+                fetchUsolBatch(callback);
+            }
         }
         if (evt.data && evt.data.type === 'COR3_WS_USOL_MARKET_UNREACHABLE') {
             handled = true;
@@ -928,7 +951,7 @@ window.__cor3RequestDarkMarketJobsOnly = function (callback) {
     function onEndpoint(evt) {
         if (handled) return;
         if (myAbortId !== getMarketRefreshAbortId()) { handled = true; window.removeEventListener('message', onEndpoint); clearTimeout(epTmr); window.__cor3DarkMarketPending = false; return; }
-        if (evt.data && evt.data.type === 'COR3_WS_ENDPOINT_RESULT') { handled = true; window.removeEventListener('message', onEndpoint); clearTimeout(epTmr); window.__cor3DarkMarketPending = false; fetchDarkJobsBatch(callback); }
+        if (evt.data && evt.data.type === 'COR3_WS_ENDPOINT_RESULT') { handled = true; window.removeEventListener('message', onEndpoint); clearTimeout(epTmr); window.__cor3DarkMarketPending = false; if (evt.data.success === false) { __cor3MarketPathThroughRetry('dark', callback); } else { fetchDarkJobsBatch(callback); } }
         if (evt.data && evt.data.type === 'COR3_WS_DARK_MARKET_UNREACHABLE') { handled = true; window.removeEventListener('message', onEndpoint); clearTimeout(epTmr); window.__cor3DarkMarketPending = false; console.log('[COR3 Helper] D4RK endpoint unreachable (jobs-only) — attempting path-through'); __cor3MarketPathThroughRetry('dark', callback); }
     }
     window.addEventListener('message', onEndpoint);
@@ -970,7 +993,7 @@ window.__cor3RequestSoyuzMarketJobsOnly = function (callback) {
     function onEndpoint(evt) {
         if (handled) return;
         if (myAbortId !== getMarketRefreshAbortId()) { handled = true; window.removeEventListener('message', onEndpoint); clearTimeout(epTmr); window.__cor3SoyuzMarketPending = false; return; }
-        if (evt.data && evt.data.type === 'COR3_WS_ENDPOINT_RESULT') { handled = true; window.removeEventListener('message', onEndpoint); clearTimeout(epTmr); window.__cor3SoyuzMarketPending = false; fetchSoyuzJobsBatch(callback); }
+        if (evt.data && evt.data.type === 'COR3_WS_ENDPOINT_RESULT') { handled = true; window.removeEventListener('message', onEndpoint); clearTimeout(epTmr); window.__cor3SoyuzMarketPending = false; if (evt.data.success === false) { __cor3MarketPathThroughRetry('soyuz', callback); } else { fetchSoyuzJobsBatch(callback); } }
         if (evt.data && evt.data.type === 'COR3_WS_SOYUZ_MARKET_UNREACHABLE') { handled = true; window.removeEventListener('message', onEndpoint); clearTimeout(epTmr); window.__cor3SoyuzMarketPending = false; console.log('[COR3 Helper] SOYUZ endpoint unreachable (jobs-only) — attempting path-through'); __cor3MarketPathThroughRetry('soyuz', callback); }
     }
     window.addEventListener('message', onEndpoint);
@@ -1012,7 +1035,7 @@ window.__cor3RequestUsolMarketJobsOnly = function (callback) {
     function onEndpoint(evt) {
         if (handled) return;
         if (myAbortId !== getMarketRefreshAbortId()) { handled = true; window.removeEventListener('message', onEndpoint); clearTimeout(epTmr); window.__cor3UsolMarketPending = false; return; }
-        if (evt.data && evt.data.type === 'COR3_WS_ENDPOINT_RESULT') { handled = true; window.removeEventListener('message', onEndpoint); clearTimeout(epTmr); window.__cor3UsolMarketPending = false; fetchUsolJobsBatch(callback); }
+        if (evt.data && evt.data.type === 'COR3_WS_ENDPOINT_RESULT') { handled = true; window.removeEventListener('message', onEndpoint); clearTimeout(epTmr); window.__cor3UsolMarketPending = false; if (evt.data.success === false) { __cor3MarketPathThroughRetry('usol', callback); } else { fetchUsolJobsBatch(callback); } }
         if (evt.data && evt.data.type === 'COR3_WS_USOL_MARKET_UNREACHABLE') { handled = true; window.removeEventListener('message', onEndpoint); clearTimeout(epTmr); window.__cor3UsolMarketPending = false; console.log('[COR3 Helper] USOL endpoint unreachable (jobs-only) — attempting path-through'); __cor3MarketPathThroughRetry('usol', callback); }
     }
     window.addEventListener('message', onEndpoint);

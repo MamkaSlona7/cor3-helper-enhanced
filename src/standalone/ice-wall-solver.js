@@ -762,11 +762,11 @@
 
 	window.addEventListener('message', function (event) {
 		if (event.data && event.data.type === 'COR3_ICE_WALL_MINIGAME_START') {
-			// Signal current solver to stop — a new game session is starting
+			// Signal current solver to stop only if a session is already running
 			window.__iceWallGameEnded = true;
 			gameGeneration++;
-			pendingMinigameData = event.data.data;
-			var sp = pendingMinigameData.meta?.staticParams;
+			pendingMinigameData = event.data.data || null;
+			var sp = pendingMinigameData?.meta?.staticParams;
 			var logParts = ['Difficulty:', sp?.difficulty, 'Max Attempts:', sp?.maxAttempts];
 			if (sp?.timerDurationMs != null) logParts.push('Timer:', sp.timerDurationMs + 'ms');
 			console.log(
@@ -779,66 +779,71 @@
 		}
 	});
 
+	function flushSolverListeners() {
+		while (solverListeners.length) {
+			var fn = solverListeners.shift();
+			try { fn(); } catch (e) { console.log('[COR3 Helper] Error in solver listener:', e); }
+		}
+	}
+
 	async function watchForIceWall() {
 		console.log(
 			'%c\uD83D\uDD13 [COR3 Helper] ICE Wall solver watching for minigame...',
 			'color: #888; font-style: italic'
 		);
 
-		while (!window.__iceWallSolverAbort) {
-			const app = findIceWallApp();
-			if (app) {
-				// Reset game-ended flag for this new game session
-				window.__iceWallGameEnded = false;
-				var currentGen = gameGeneration;
-				console.log(
-					'%c\uD83D\uDD13 [COR3 Helper] ICE Wall game detected in DOM!',
-					'color: #4ec9f3; font-weight: bold'
-				);
-
-				await runIceWallSolver();
-
-				if (window.__iceWallSolverAbort) break;
-
-				// Wait for the game app to be removed from DOM OR a new game to start
-				if (findIceWallApp() && !window.__iceWallGameEnded) {
+		try {
+			while (!window.__iceWallSolverAbort) {
+				const app = findIceWallApp();
+				if (app) {
+					// Reset game-ended flag for this new game session
+					window.__iceWallGameEnded = false;
+					var currentGen = gameGeneration;
 					console.log(
-						'%c\u23f3 [COR3 Helper] Waiting for ICE Wall game to close...',
-						'color: #888; font-style: italic'
+						'%c\uD83D\uDD13 [COR3 Helper] ICE Wall game detected in DOM!',
+						'color: #4ec9f3; font-weight: bold'
 					);
-				}
-				while (!window.__iceWallSolverAbort && !window.__iceWallGameEnded && findIceWallApp()) {
-					// Also break out if a new game generation started
-					if (gameGeneration !== currentGen) break;
-					await sleep(100);
+
+					await runIceWallSolver();
+
+					if (window.__iceWallSolverAbort) break;
+
+					// Wait for the game app to be removed from DOM OR a new game to start
+					if (findIceWallApp() && !window.__iceWallGameEnded) {
+						console.log(
+							'%c\u23f3 [COR3 Helper] Waiting for ICE Wall game to close...',
+							'color: #888; font-style: italic'
+						);
+					}
+					while (!window.__iceWallSolverAbort && !window.__iceWallGameEnded && findIceWallApp()) {
+						// Also break out if a new game generation started
+						if (gameGeneration !== currentGen) break;
+						await sleep(100);
+					}
+
+					flushSolverListeners();
+
+					if (!window.__iceWallSolverAbort) {
+						console.log(
+							'%c\uD83D\uDD13 [COR3 Helper] ICE Wall game closed. Watching for next one...',
+							'color: #888; font-style: italic'
+						);
+					}
+
+					pendingMinigameData = null;
 				}
 
-				// Notify any external code waiting for solver completion
-				while (solverListeners.length) {
-					var fn = solverListeners.shift();
-					try { fn(); } catch (e) { console.log('[COR3 Helper] Error in solver listener:', e); }
-				}
-
-				if (!window.__iceWallSolverAbort) {
-					console.log(
-						'%c\uD83D\uDD13 [COR3 Helper] ICE Wall game closed. Watching for next one...',
-						'color: #888; font-style: italic'
-					);
-				}
-
-				pendingMinigameData = null;
+				await sleep(250);
 			}
-
-			await sleep(250);
+		} finally {
+			flushSolverListeners();
+			window.__iceWallSolverActive = false;
+			window.__iceWallSolverAbort = false;
+			console.log(
+				'%c\uD83D\uDED1 [COR3 Helper] ICE Wall solver stopped.',
+				'color: #ff5555; font-weight: bold'
+			);
 		}
-
-		// Cleanup when aborted
-		window.__iceWallSolverActive = false;
-		window.__iceWallSolverAbort = false;
-		console.log(
-			'%c\uD83D\uDED1 [COR3 Helper] ICE Wall solver stopped.',
-			'color: #ff5555; font-weight: bold'
-		);
 	}
 
 	watchForIceWall();

@@ -547,13 +547,17 @@ function renderLoadoutSoftware(data) {
     });
 }
 
+let _loadoutErrorTimer = null;
+
 export function showLoadoutError(msg) {
     loadoutError.textContent = msg;
     loadoutError.style.display = 'block';
-    setTimeout(() => { loadoutError.style.display = 'none'; }, 10000);
+    if (_loadoutErrorTimer) clearTimeout(_loadoutErrorTimer);
+    _loadoutErrorTimer = setTimeout(() => { loadoutError.style.display = 'none'; _loadoutErrorTimer = null; }, 10000);
 }
 
 function clearLoadoutError() {
+    if (_loadoutErrorTimer) { clearTimeout(_loadoutErrorTimer); _loadoutErrorTimer = null; }
     loadoutError.textContent = '';
     loadoutError.style.display = 'none';
 }

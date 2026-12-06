@@ -38,8 +38,20 @@ try { chrome.storage.onChanged.addListener((changes, area) => {
         }
         // Relay background/popup console logs to IndexedDB
         if (changes.cor3_console_logs && changes.cor3_console_logs.newValue) {
-            const oldLen = (changes.cor3_console_logs.oldValue || []).length;
-            const newEntries = changes.cor3_console_logs.newValue.slice(oldLen);
+            const newArr = changes.cor3_console_logs.newValue;
+            const oldArr = changes.cor3_console_logs.oldValue || [];
+            const lastOldEntry = oldArr.length > 0 ? oldArr[oldArr.length - 1] : null;
+            let startIdx = 0;
+            if (lastOldEntry) {
+                const matchIdx = newArr.lastIndexOf(lastOldEntry);
+                if (matchIdx >= 0) {
+                    startIdx = matchIdx + 1;
+                } else if (lastOldEntry.ts) {
+                    const idxByTs = newArr.findIndex(e => e.ts > lastOldEntry.ts);
+                    startIdx = idxByTs >= 0 ? idxByTs : newArr.length;
+                }
+            }
+            const newEntries = newArr.slice(startIdx);
             const bgPopupEntries = newEntries.filter(e => e.source !== 'content');
             if (bgPopupEntries.length > 0) {
                 try {
@@ -70,7 +82,11 @@ function getMarketTimerSeconds(which) {
     });
 }
 
+let _checkingAutoRefresh = false;
+
 async function checkAutoRefresh() {
+    if (_checkingAutoRefresh) return;
+    _checkingAutoRefresh = true;
     try {
         if (!isContextValid()) return;
         if (!_autoUpdateMarkets) return;
@@ -110,26 +126,30 @@ async function checkAutoRefresh() {
             if (order.length > 0) msg.order = order;
             window.postMessage(msg, '*');
 
-            setTimeout(() => {
+            let done = false;
+            function finishRefresh() {
+                if (done) return;
+                done = true;
+                window.removeEventListener('message', onAllDone);
+                clearTimeout(timeoutId);
                 setSeqRefreshRunning(false);
+                setMarketRefreshInProgress(false);
                 for (const key of ['home_jobs', 'dark_jobs', 'soyuz_jobs', 'usol_jobs']) {
                     autoRefreshRetryPending[key] = false;
                 }
-            }, 30000);
-
+            }
+            const timeoutId = setTimeout(finishRefresh, 30000);
             function onAllDone(evt) {
                 if (evt.data && evt.data.type === 'COR3_ALL_MARKETS_REFRESHED') {
-                    window.removeEventListener('message', onAllDone);
-                    setSeqRefreshRunning(false);
-                    for (const key of ['home_jobs', 'dark_jobs', 'soyuz_jobs', 'usol_jobs']) {
-                        autoRefreshRetryPending[key] = false;
-                    }
+                    finishRefresh();
                 }
             }
             window.addEventListener('message', onAllDone);
         }
     } catch (e) {
         if (e.message && e.message.includes('Extension context invalidated')) return;
+    } finally {
+        _checkingAutoRefresh = false;
     }
 }
 

@@ -5,7 +5,7 @@ import { refreshAllTimestamps } from './timestamps.js';
 import { TIMER_LABELS, alarmTimerSelect, renderAlarmList } from './alarms.js';
 import { renderPinnedTimers } from './pinned-timers.js';
 import { state, zoomList } from './state.js';
-import { findMaintenanceBlocker } from '../shared/server-map.js';
+import { findMaintenanceBlocker, resolveMarketAvailability } from '../shared/server-map.js';
 
 const marketContainer = document.getElementById('marketContainer');
 const darkMarketContainer = document.getElementById('darkMarketContainer');
@@ -503,18 +503,21 @@ export async function loadMarket() {
 }
 
 export async function loadDarkMarket() {
-    const { darkMarketData, darkMarketAvailable, darkMarketMaintenanceEndsAt, darkMarketBlockerServer } = await chrome.storage.local.get(['darkMarketData', 'darkMarketAvailable', 'darkMarketMaintenanceEndsAt', 'darkMarketBlockerServer']);
-    renderDarkMarket(darkMarketData, darkMarketAvailable, darkMarketMaintenanceEndsAt, darkMarketBlockerServer);
+    const { darkMarketData, darkMarketAvailable, darkMarketMaintenanceEndsAt, darkMarketBlockerServer, serverMaintenanceMap } = await chrome.storage.local.get(['darkMarketData', 'darkMarketAvailable', 'darkMarketMaintenanceEndsAt', 'darkMarketBlockerServer', 'serverMaintenanceMap']);
+    const st = resolveMarketAvailability(darkMarketAvailable, darkMarketMaintenanceEndsAt, darkMarketBlockerServer, serverMaintenanceMap, 'dark');
+    renderDarkMarket(darkMarketData, st.available, st.endsAt, st.blocker);
 }
 
 export async function loadSoyuzMarket() {
-    const { soyuzMarketData, soyuzMarketAvailable, soyuzMarketMaintenanceEndsAt, soyuzMarketBlockerServer } = await chrome.storage.local.get(['soyuzMarketData', 'soyuzMarketAvailable', 'soyuzMarketMaintenanceEndsAt', 'soyuzMarketBlockerServer']);
-    renderSoyuzMarket(soyuzMarketData, soyuzMarketAvailable, soyuzMarketMaintenanceEndsAt, soyuzMarketBlockerServer);
+    const { soyuzMarketData, soyuzMarketAvailable, soyuzMarketMaintenanceEndsAt, soyuzMarketBlockerServer, serverMaintenanceMap } = await chrome.storage.local.get(['soyuzMarketData', 'soyuzMarketAvailable', 'soyuzMarketMaintenanceEndsAt', 'soyuzMarketBlockerServer', 'serverMaintenanceMap']);
+    const st = resolveMarketAvailability(soyuzMarketAvailable, soyuzMarketMaintenanceEndsAt, soyuzMarketBlockerServer, serverMaintenanceMap, 'soyuz');
+    renderSoyuzMarket(soyuzMarketData, st.available, st.endsAt, st.blocker);
 }
 
 export async function loadUsolMarket() {
-    const { usolMarketData, usolMarketAvailable, usolMarketMaintenanceEndsAt, usolMarketBlockerServer } = await chrome.storage.local.get(['usolMarketData', 'usolMarketAvailable', 'usolMarketMaintenanceEndsAt', 'usolMarketBlockerServer']);
-    renderUsolMarket(usolMarketData, usolMarketAvailable, usolMarketMaintenanceEndsAt, usolMarketBlockerServer);
+    const { usolMarketData, usolMarketAvailable, usolMarketMaintenanceEndsAt, usolMarketBlockerServer, serverMaintenanceMap } = await chrome.storage.local.get(['usolMarketData', 'usolMarketAvailable', 'usolMarketMaintenanceEndsAt', 'usolMarketBlockerServer', 'serverMaintenanceMap']);
+    const st = resolveMarketAvailability(usolMarketAvailable, usolMarketMaintenanceEndsAt, usolMarketBlockerServer, serverMaintenanceMap, 'usol');
+    renderUsolMarket(usolMarketData, st.available, st.endsAt, st.blocker);
 }
 
 export async function requestMarketData() {
@@ -757,21 +760,9 @@ export function initMarketStorageListener() {
             refreshAllTimestamps();
         }
         if (changes.serverMaintenanceMap) {
-            chrome.storage.local.get(['darkMarketData', 'darkMarketAvailable', 'soyuzMarketData', 'soyuzMarketAvailable', 'usolMarketData', 'usolMarketAvailable'], (r) => {
-                const map = changes.serverMaintenanceMap.newValue;
-                if (!r.darkMarketData && r.darkMarketAvailable === undefined) {
-                    const b = findMaintenanceBlocker(map, 'dark');
-                    if (b) renderDarkMarket(null, false, b.maintenanceEndsAt, b.blockerName);
-                }
-                if (!r.soyuzMarketData && r.soyuzMarketAvailable === undefined) {
-                    const b = findMaintenanceBlocker(map, 'soyuz');
-                    if (b) renderSoyuzMarket(null, false, b.maintenanceEndsAt, b.blockerName);
-                }
-                if (!r.usolMarketData && r.usolMarketAvailable === undefined) {
-                    const b = findMaintenanceBlocker(map, 'usol');
-                    if (b) renderUsolMarket(null, false, b.maintenanceEndsAt, b.blockerName);
-                }
-            });
+            loadDarkMarket();
+            loadSoyuzMarket();
+            loadUsolMarket();
         }
     });
 }
@@ -791,7 +782,8 @@ export function initMarketCacheLoad() {
         } else {
             marketContainer.replaceChildren(_noData('No market data cached. Click 🔄 to refresh.'));
         }
-        if (result.darkMarketData || result.darkMarketAvailable === false) {
+        const darkState = resolveMarketAvailability(result.darkMarketAvailable, result.darkMarketMaintenanceEndsAt, result.darkMarketBlockerServer, result.serverMaintenanceMap, 'dark');
+        if (result.darkMarketData || darkState.available === false) {
             if (result.darkMarketData) {
                 if (result.darkMarketData.nextJobsResetAt) state.bmiNextJobsResetAt = result.darkMarketData.nextJobsResetAt;
                 if (result.darkMarketData.market && result.darkMarketData.market.marketName) {
@@ -802,16 +794,12 @@ export function initMarketCacheLoad() {
                     if (opt) opt.textContent = TIMER_LABELS.dark_jobs;
                 }
             }
-            renderDarkMarket(result.darkMarketData || null, result.darkMarketAvailable, result.darkMarketMaintenanceEndsAt, result.darkMarketBlockerServer);
+            renderDarkMarket(result.darkMarketData || null, darkState.available, darkState.endsAt, darkState.blocker);
         } else {
-            const darkBlocker = findMaintenanceBlocker(result.serverMaintenanceMap, 'dark');
-            if (darkBlocker) {
-                renderDarkMarket(null, false, darkBlocker.maintenanceEndsAt, darkBlocker.blockerName);
-            } else {
-                darkMarketContainer.replaceChildren(_noData('No market data cached. Click 🔄 to refresh.'));
-            }
+            darkMarketContainer.replaceChildren(_noData('No market data cached. Click 🔄 to refresh.'));
         }
-        if (result.soyuzMarketData || result.soyuzMarketAvailable === false) {
+        const soyuzState = resolveMarketAvailability(result.soyuzMarketAvailable, result.soyuzMarketMaintenanceEndsAt, result.soyuzMarketBlockerServer, result.serverMaintenanceMap, 'soyuz');
+        if (result.soyuzMarketData || soyuzState.available === false) {
             if (result.soyuzMarketData) {
                 if (result.soyuzMarketData.nextJobsResetAt) state.soyuzNextJobsResetAt = result.soyuzMarketData.nextJobsResetAt;
                 if (result.soyuzMarketData.market && result.soyuzMarketData.market.marketName) {
@@ -822,16 +810,12 @@ export function initMarketCacheLoad() {
                     if (opt) opt.textContent = TIMER_LABELS.soyuz_jobs;
                 }
             }
-            renderSoyuzMarket(result.soyuzMarketData || null, result.soyuzMarketAvailable, result.soyuzMarketMaintenanceEndsAt, result.soyuzMarketBlockerServer);
+            renderSoyuzMarket(result.soyuzMarketData || null, soyuzState.available, soyuzState.endsAt, soyuzState.blocker);
         } else {
-            const soyuzBlocker = findMaintenanceBlocker(result.serverMaintenanceMap, 'soyuz');
-            if (soyuzBlocker) {
-                renderSoyuzMarket(null, false, soyuzBlocker.maintenanceEndsAt, soyuzBlocker.blockerName);
-            } else {
-                soyuzMarketContainer.replaceChildren(_noData('No market data cached. Click 🔄 to refresh.'));
-            }
+            soyuzMarketContainer.replaceChildren(_noData('No market data cached. Click 🔄 to refresh.'));
         }
-        if (result.usolMarketData || result.usolMarketAvailable === false) {
+        const usolState = resolveMarketAvailability(result.usolMarketAvailable, result.usolMarketMaintenanceEndsAt, result.usolMarketBlockerServer, result.serverMaintenanceMap, 'usol');
+        if (result.usolMarketData || usolState.available === false) {
             if (result.usolMarketData) {
                 if (result.usolMarketData.nextJobsResetAt) state.usolNextJobsResetAt = result.usolMarketData.nextJobsResetAt;
                 if (result.usolMarketData.market && result.usolMarketData.market.marketName) {
@@ -842,14 +826,9 @@ export function initMarketCacheLoad() {
                     if (opt) opt.textContent = TIMER_LABELS.usol_jobs;
                 }
             }
-            renderUsolMarket(result.usolMarketData || null, result.usolMarketAvailable, result.usolMarketMaintenanceEndsAt, result.usolMarketBlockerServer);
+            renderUsolMarket(result.usolMarketData || null, usolState.available, usolState.endsAt, usolState.blocker);
         } else {
-            const usolBlocker = findMaintenanceBlocker(result.serverMaintenanceMap, 'usol');
-            if (usolBlocker) {
-                renderUsolMarket(null, false, usolBlocker.maintenanceEndsAt, usolBlocker.blockerName);
-            } else {
-                usolMarketContainer.replaceChildren(_noData('No market data cached. Click 🔄 to refresh.'));
-            }
+            usolMarketContainer.replaceChildren(_noData('No market data cached. Click 🔄 to refresh.'));
         }
     });
 }
