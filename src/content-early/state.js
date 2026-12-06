@@ -48,12 +48,14 @@ window.__cor3UnreachableMarkets = {};
 window.__cor3IsMarketUnreachable = function (marketType) {
     var entry = window.__cor3UnreachableMarkets[marketType];
     if (!entry) return null;
-    if (entry.maintenanceEndsAt) {
-        var endsAt = new Date(entry.maintenanceEndsAt).getTime();
-        if (Date.now() >= endsAt) {
-            delete window.__cor3UnreachableMarkets[marketType];
-            return null;
-        }
+    if (!entry.maintenanceEndsAt || entry.blockerName === 'no-path') {
+        delete window.__cor3UnreachableMarkets[marketType];
+        return null;
+    }
+    var endsAt = new Date(entry.maintenanceEndsAt).getTime();
+    if (!endsAt || Date.now() >= endsAt) {
+        delete window.__cor3UnreachableMarkets[marketType];
+        return null;
     }
     return entry;
 };

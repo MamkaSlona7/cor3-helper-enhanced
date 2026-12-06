@@ -60,7 +60,36 @@ export function setupEngineRelay() {
             queueAutoJobLog(event.data.msg, event.data.level);
         }
         if (event.data && event.data.type === 'COR3_WS_NETWORK_MAP') {
-            chrome.storage.local.set({ serverMaintenanceMap: event.data.servers });
+            var serversMap = event.data.servers || {};
+            var nowMs = Date.now();
+            var maintServers = [];
+            for (var sid in serversMap) {
+                var srv = serversMap[sid];
+                if (!srv) continue;
+                var endsMs = srv.maintenanceEndsAt ? new Date(srv.maintenanceEndsAt).getTime() : 0;
+                var stillInMaint = srv.isInMaintenance && (!endsMs || endsMs > nowMs);
+                var hasUpcoming = !!srv.timeUntilMaintenance && !srv.maintenanceEndsAt;
+                if (stillInMaint || hasUpcoming) {
+                    maintServers.push({
+                        id: sid,
+                        serverName: srv.serverName,
+                        timeUntilMaintenance: srv.timeUntilMaintenance || null,
+                        maintenanceEndsAt: stillInMaint ? srv.maintenanceEndsAt : null
+                    });
+                }
+            }
+            maintServers.sort(function (a, b) {
+                var aInMaint = a.maintenanceEndsAt ? 0 : 1;
+                var bInMaint = b.maintenanceEndsAt ? 0 : 1;
+                if (aInMaint !== bInMaint) return aInMaint - bInMaint;
+                var tA = a.timeUntilMaintenance || a.maintenanceEndsAt || '';
+                var tB = b.timeUntilMaintenance || b.maintenanceEndsAt || '';
+                return tA < tB ? -1 : tA > tB ? 1 : 0;
+            });
+            chrome.storage.local.set({
+                serverMaintenanceMap: serversMap,
+                valuableMaintenanceData: { servers: maintServers }
+            });
         }
         if (event.data && event.data.type === 'COR3_DEV_TC_REACH_PROGRESS') {
             chrome.storage.local.set({ _devTcReachProgress: { log: event.data.log || [] } });

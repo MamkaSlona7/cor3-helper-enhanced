@@ -297,7 +297,15 @@ function renderValuableMaintenance(data) {
     _clearEl(valuableContentMaintenance);
     if (_maintTimerInterval) { clearInterval(_maintTimerInterval); _maintTimerInterval = null; }
 
-    if (!data || !data.servers || data.servers.length === 0) {
+    const nowMs = Date.now();
+    const activeServers = (data && data.servers ? data.servers : []).filter(srv => {
+        if (srv.maintenanceEndsAt && new Date(srv.maintenanceEndsAt).getTime() <= nowMs) {
+            return false;
+        }
+        return !!(srv.maintenanceEndsAt || srv.timeUntilMaintenance);
+    });
+
+    if (activeServers.length === 0) {
         valuableContentMaintenance.replaceChildren(_h('div', {className: 'auto-jobs-no-jobs'}, 'Run "Scan Servers" to see the maintenance status of servers. If no servers are shown after the search, there is no upcoming or active maintenance.'));
         return;
     }
@@ -305,7 +313,7 @@ function renderValuableMaintenance(data) {
     const timerEls = [];
     let hasUpcoming = false;
 
-    for (const srv of data.servers) {
+    for (const srv of activeServers) {
         const row = document.createElement('div');
         row.className = 'maint-row';
         const isUpcoming = srv.timeUntilMaintenance && !srv.maintenanceEndsAt;
@@ -392,15 +400,29 @@ function renderValuableMaintenance(data) {
     }
 
     function updateTimers() {
+        let expiredAny = false;
         for (const el of timerEls) {
             const target = el.dataset.target;
             if (!target) { el.textContent = '—'; continue; }
             const diff = new Date(target).getTime() - Date.now();
-            if (diff <= 0) { el.textContent = 'now'; continue; }
+            if (diff <= 0) {
+                const row = el.closest('.maint-row');
+                const statusEl = row && row.querySelector('.maint-status.in-maintenance');
+                if (statusEl) {
+                    expiredAny = true;
+                }
+                el.textContent = 'now';
+                continue;
+            }
             const h = Math.floor(diff / 3600000);
             const m = Math.floor((diff % 3600000) / 60000);
             const s = Math.floor((diff % 60000) / 1000);
             el.textContent = (h > 0 ? h + 'h ' : '') + m + 'm ' + s + 's';
+        }
+        if (expiredAny) {
+            const now = Date.now();
+            const remaining = activeServers.filter(s => !(s.maintenanceEndsAt && new Date(s.maintenanceEndsAt).getTime() <= now));
+            renderValuableMaintenance({ servers: remaining });
         }
     }
     updateTimers();

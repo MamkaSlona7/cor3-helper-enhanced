@@ -449,6 +449,29 @@ export function handleWsMessage(rawData, socket) {
                 };
             }
             window.__cor3ServerTypeMap = serverTypeMap;
+            if (window.__cor3UnreachableMarkets) {
+                var nowMapMs = Date.now();
+                for (var uKey in window.__cor3UnreachableMarkets) {
+                    var uEntry = window.__cor3UnreachableMarkets[uKey];
+                    if (!uEntry || !uEntry.maintenanceEndsAt || uEntry.blockerName === 'no-path') {
+                        delete window.__cor3UnreachableMarkets[uKey];
+                        continue;
+                    }
+                    var uEnds = new Date(uEntry.maintenanceEndsAt).getTime();
+                    if (!uEnds || nowMapMs >= uEnds) {
+                        delete window.__cor3UnreachableMarkets[uKey];
+                        continue;
+                    }
+                    // If the blocker server is no longer in maintenance on the fresh map, clear cache
+                    for (var mSid in maintenanceInfo) {
+                        var mSrv = maintenanceInfo[mSid];
+                        if (mSrv && mSrv.serverName === uEntry.blockerName && !mSrv.isInMaintenance) {
+                            delete window.__cor3UnreachableMarkets[uKey];
+                            break;
+                        }
+                    }
+                }
+            }
             window.postMessage({ type: 'COR3_WS_NETWORK_MAP', servers: maintenanceInfo }, '*');
             // Post full map data for IP Search and other consumers
             window.postMessage({ type: 'COR3_WS_MAP_DATA', servers: payload.data.servers, connections: payload.data.connections || [] }, '*');

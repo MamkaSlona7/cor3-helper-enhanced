@@ -329,11 +329,17 @@ const PATTERN_RU = [
             .replace(/\s+/g, ' ')
             .replace(/in maintenance/g, 'на техработах')
             .replace(/remaining/g, 'осталось');
-        return `Сервер рынка ${srv} сейчас недоступен (${r}).`;
+        return `⚠️ Сервер рынка ${srv} сейчас недоступен (${r}).`;
     }],
+    [/^(?:⚠️\s*)?(\S+)\s+market server is currently unreachable\.?$/i, (_, srv) => `⚠️ Сервер рынка ${srv} сейчас недоступен.`],
     [/^Credits:\s*(.*)$/, (_, rest) => `Кредиты: ${rest}`],
     [/^Reputation\s*[—-]\s*Level\s*(.*)$/, (_, rest) => `Репутация — Уровень ${rest}`],
-    [/^Progress:\s*(.+)$/, (_, rest) => `Прогресс: ${rest}`],
+    [/^Progress:\s*(.+)$/, (_, rest) => {
+        const r = rest
+            .replace(/Level Locked:\s*(Yes|No)/g, (__, v) => `Уровень заблокирован: ${v === 'Yes' ? 'Да' : 'Нет'}`)
+            .replace(/Max Level:\s*(Yes|No)/g, (__, v) => `Макс. уровень: ${v === 'Yes' ? 'Да' : 'Нет'}`);
+        return `Прогресс: ${r}`;
+    }],
     [/^Level Locked:\s*(Yes|No)(\s*·?)$/, (_, val, dot) => `Уровень заблокирован: ${val === 'Yes' ? 'Да' : 'Нет'}${dot}`],
     [/^Max Level:\s*(Yes|No)$/, (_, val) => `Макс. уровень: ${val === 'Yes' ? 'Да' : 'Нет'}`],
     [/^Items List\s*\((.+)\)$/, (_, n) => `Список товаров (${n})`],

@@ -129,15 +129,31 @@ function switchAutoJobsTab(market) {
     autoJobsContentUsol.classList.toggle('active', market === 'usol');
 }
 
+function resolveMarketAvailability(marketAvailable, maintenanceEndsAt, blockerServer, serverMaintenanceMap, marketKey) {
+    const liveBlocker = findMaintenanceBlocker(serverMaintenanceMap, marketKey);
+    if (liveBlocker) {
+        return { available: false, endsAt: liveBlocker.maintenanceEndsAt, blocker: liveBlocker.blockerName };
+    }
+    if (marketAvailable === false) {
+        const expired = maintenanceEndsAt && new Date(maintenanceEndsAt).getTime() <= Date.now();
+        const clearedOnMap = serverMaintenanceMap && blockerServer && blockerServer !== 'no-path';
+        if (expired || clearedOnMap) {
+            return { available: true, endsAt: null, blocker: null };
+        }
+        return { available: false, endsAt: maintenanceEndsAt, blocker: blockerServer };
+    }
+    return { available: marketAvailable, endsAt: maintenanceEndsAt, blocker: blockerServer };
+}
+
 async function renderAutoJobsTabs() {
     const { marketData, darkMarketData, darkMarketAvailable, darkMarketMaintenanceEndsAt, darkMarketBlockerServer, soyuzMarketData, soyuzMarketAvailable, soyuzMarketMaintenanceEndsAt, soyuzMarketBlockerServer, usolMarketData, usolMarketAvailable, usolMarketMaintenanceEndsAt, usolMarketBlockerServer, serverMaintenanceMap } = await chrome.storage.local.get(['marketData', 'darkMarketData', 'darkMarketAvailable', 'darkMarketMaintenanceEndsAt', 'darkMarketBlockerServer', 'soyuzMarketData', 'soyuzMarketAvailable', 'soyuzMarketMaintenanceEndsAt', 'soyuzMarketBlockerServer', 'usolMarketData', 'usolMarketAvailable', 'usolMarketMaintenanceEndsAt', 'usolMarketBlockerServer', 'serverMaintenanceMap']);
     renderAutoJobsMarket(autoJobsContentHome, marketData, 'home');
-    const darkB = darkMarketAvailable === false ? null : findMaintenanceBlocker(serverMaintenanceMap, 'dark');
-    renderAutoJobsMarket(autoJobsContentDark, darkMarketData, 'dark', darkB ? false : darkMarketAvailable, darkB ? darkB.maintenanceEndsAt : darkMarketMaintenanceEndsAt, darkB ? darkB.blockerName : darkMarketBlockerServer);
-    const soyuzB = soyuzMarketAvailable === false ? null : findMaintenanceBlocker(serverMaintenanceMap, 'soyuz');
-    renderAutoJobsMarket(autoJobsContentSoyuz, soyuzMarketData, 'soyuz', soyuzB ? false : soyuzMarketAvailable, soyuzB ? soyuzB.maintenanceEndsAt : soyuzMarketMaintenanceEndsAt, soyuzB ? soyuzB.blockerName : soyuzMarketBlockerServer);
-    const usolB = usolMarketAvailable === false ? null : findMaintenanceBlocker(serverMaintenanceMap, 'usol');
-    renderAutoJobsMarket(autoJobsContentUsol, usolMarketData, 'usol', usolB ? false : usolMarketAvailable, usolB ? usolB.maintenanceEndsAt : usolMarketMaintenanceEndsAt, usolB ? usolB.blockerName : usolMarketBlockerServer);
+    const darkState = resolveMarketAvailability(darkMarketAvailable, darkMarketMaintenanceEndsAt, darkMarketBlockerServer, serverMaintenanceMap, 'dark');
+    renderAutoJobsMarket(autoJobsContentDark, darkMarketData, 'dark', darkState.available, darkState.endsAt, darkState.blocker);
+    const soyuzState = resolveMarketAvailability(soyuzMarketAvailable, soyuzMarketMaintenanceEndsAt, soyuzMarketBlockerServer, serverMaintenanceMap, 'soyuz');
+    renderAutoJobsMarket(autoJobsContentSoyuz, soyuzMarketData, 'soyuz', soyuzState.available, soyuzState.endsAt, soyuzState.blocker);
+    const usolState = resolveMarketAvailability(usolMarketAvailable, usolMarketMaintenanceEndsAt, usolMarketBlockerServer, serverMaintenanceMap, 'usol');
+    renderAutoJobsMarket(autoJobsContentUsol, usolMarketData, 'usol', usolState.available, usolState.endsAt, usolState.blocker);
     if (marketData && marketData.market && marketData.market.marketName) {
         autoJobsTabHome.textContent = '🏠 ' + marketData.market.marketName;
     }
