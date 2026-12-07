@@ -20,6 +20,8 @@ const moveNotificationsToggle = document.getElementById('moveNotificationsToggle
 const moveNotificationsStatus = document.getElementById('moveNotificationsStatus');
 const autoUpdateMarketsToggle = document.getElementById('autoUpdateMarketsToggle');
 const autoUpdateMarketsStatus = document.getElementById('autoUpdateMarketsStatus');
+const autoDismissFailedJobsToggle = document.getElementById('autoDismissFailedJobsToggle');
+const autoDismissFailedJobsStatus = document.getElementById('autoDismissFailedJobsStatus');
 const secretFinderToggle = document.getElementById('secretFinderToggle');
 const secretFinderStatus = document.getElementById('secretFinderStatus');
 const secretFinderLogEl = document.getElementById('secretFinderLog');
@@ -52,6 +54,7 @@ function updateBackgroundStatus() { if (disableBackgroundToggle) statusLabel(bac
 function updateNetworkFogStatus() { if (disableNetworkFogToggle) statusLabel(networkFogStatus, disableNetworkFogToggle.checked); }
 function updateMoveNotificationsStatus() { if (moveNotificationsToggle) statusLabel(moveNotificationsStatus, moveNotificationsToggle.checked); }
 export function updateAutoUpdateMarketsStatus() { if (autoUpdateMarketsToggle) statusLabel(autoUpdateMarketsStatus, autoUpdateMarketsToggle.checked); }
+function updateAutoDismissFailedJobsStatus() { if (autoDismissFailedJobsToggle) statusLabel(autoDismissFailedJobsStatus, autoDismissFailedJobsToggle.checked); }
 function updateSecretFinderStatusLabel(enabled) { statusLabel(secretFinderStatus, enabled); }
 
 function initAutoDecrypt() {
@@ -184,6 +187,15 @@ function initAutoUpdateMarketsToggle() {
     });
 }
 
+function initAutoDismissFailedJobsToggle() {
+    if (!autoDismissFailedJobsToggle) return;
+    autoDismissFailedJobsToggle.addEventListener('change', () => {
+        const isEnabled = autoDismissFailedJobsToggle.checked;
+        chrome.storage.sync.set({ autoDismissFailedJobs: isEnabled });
+        updateAutoDismissFailedJobsStatus();
+    });
+}
+
 function initSecretFinder() {
     chrome.storage.sync.get('secretFinderEnabled', (data) => {
         secretFinderToggle.checked = !!data.secretFinderEnabled;
@@ -235,11 +247,12 @@ function initTogglesShowMore() {
 }
 
 function initSettingsLoad() {
-    chrome.storage.sync.get(['disableBackground', 'disableNetworkFog', 'moveNotificationsLeft', 'autoUpdateMarkets'], (result) => {
+    chrome.storage.sync.get(['disableBackground', 'disableNetworkFog', 'moveNotificationsLeft', 'autoUpdateMarkets', 'autoDismissFailedJobs'], (result) => {
         if (disableBackgroundToggle) { disableBackgroundToggle.checked = result.disableBackground || false; updateBackgroundStatus(); }
         if (disableNetworkFogToggle) { disableNetworkFogToggle.checked = result.disableNetworkFog || false; updateNetworkFogStatus(); }
         if (moveNotificationsToggle) { moveNotificationsToggle.checked = result.moveNotificationsLeft || false; updateMoveNotificationsStatus(); }
         if (autoUpdateMarketsToggle) { autoUpdateMarketsToggle.checked = result.autoUpdateMarkets || false; updateAutoUpdateMarketsStatus(); }
+        if (autoDismissFailedJobsToggle) { autoDismissFailedJobsToggle.checked = !!result.autoDismissFailedJobs; updateAutoDismissFailedJobsStatus(); }
     });
 }
 
@@ -275,6 +288,10 @@ function initToggleStorageListeners() {
             secretFinderToggle.checked = !!changes.secretFinderEnabled.newValue;
             updateSecretFinderStatusLabel(secretFinderToggle.checked);
         }
+        if (area === 'sync' && changes.autoDismissFailedJobs && autoDismissFailedJobsToggle) {
+            autoDismissFailedJobsToggle.checked = !!changes.autoDismissFailedJobs.newValue;
+            updateAutoDismissFailedJobsStatus();
+        }
     });
 }
 
@@ -287,6 +304,7 @@ initBackgroundToggle();
 initNetworkFogToggle();
 initMoveNotificationsToggle();
 initAutoUpdateMarketsToggle();
+initAutoDismissFailedJobsToggle();
 initSecretFinder();
 initTogglesShowMore();
 initToggleStorageListeners();

@@ -4,6 +4,7 @@ import { isContextValid, _automationEnqueue, _automationFinish, _automationQueue
 import { setAlarms, resetAlarmTriggered, playAlarm, startContinuousAlarm, stopAlarm } from './alarms.js';
 import { setAutoRefreshSettings } from './auto-refresh.js';
 import { setMarketRefreshInProgress, setAutoUpdateMarketsLastRefresh, setAutoJobsActive, _marketRefreshInProgress, _autoUpdateMarketsLastRefresh } from './auto-update-markets.js';
+import { enqueueDismissFailedJobs } from './dismiss-jobs.js';
 import {
     injectDecryptSolver, stopDecryptSolver,
     injectIceWallSolver, stopIceWallSolver,
@@ -326,40 +327,8 @@ export function setupMessageListener() {
             injectSimpleDecryptSolver();
             sendResponse({ success: true });
         } else if (request.action === "dismissFailedJobs") {
-            var dismissJobs = request.jobs || [];
-            var dismissMarketKey = request.marketKey || '';
-            var dismissStorageKey = { home: 'marketData', dark: 'darkMarketData', soyuz: 'soyuzMarketData', usol: 'usolMarketData' }[dismissMarketKey] || '';
-            var dismissRefreshType = { home: 'COR3_REFRESH_MARKET', dark: 'COR3_REFRESH_DARK_MARKET', soyuz: 'COR3_REFRESH_SOYUZ_MARKET', usol: 'COR3_REFRESH_USOL_MARKET' }[dismissMarketKey] || '';
-            var result = _automationEnqueue('clear-failed-jobs', function () {
-                (async function () {
-                    try {
-                        for (var i = 0; i < dismissJobs.length; i++) {
-                            window.postMessage({ type: 'COR3_AUTOJOB_CMD', cmd: 'job.dismiss', data: dismissJobs[i] }, '*');
-                            if (dismissStorageKey) {
-                                var fresh = await chrome.storage.local.get(dismissStorageKey);
-                                var freshMd = fresh[dismissStorageKey];
-                                if (freshMd && freshMd.recentJobs) {
-                                    freshMd.recentJobs = freshMd.recentJobs.filter(function (j) { return j.id !== dismissJobs[i].jobId; });
-                                    await chrome.storage.local.set({ [dismissStorageKey]: freshMd });
-                                }
-                            }
-                            await new Promise(function (r) { setTimeout(r, 500); });
-                        }
-                        await new Promise(function (r) { setTimeout(r, 2000); });
-                        if (dismissRefreshType) {
-                            setMarketRefreshInProgress(true);
-                            setAutoUpdateMarketsLastRefresh(Date.now());
-                            setTimeout(function () { setMarketRefreshInProgress(false); }, 10000);
-                            window.postMessage({ type: dismissRefreshType }, '*');
-                        }
-                    } catch (e) {
-                        console.log('[COR3 Helper] dismissFailedJobs error:', e);
-                    } finally {
-                        _automationFinish('clear-failed-jobs');
-                    }
-                })();
-            });
-            sendResponse({ success: true, queueResult: result, queueStatus: _automationQueueStatus() });
+            const { queueResult, queueStatus } = enqueueDismissFailedJobs(request.jobs || [], request.marketKey || '');
+            sendResponse({ success: true, queueResult, queueStatus });
         } else if (request.action === "devtoolsSendWs") {
             window.postMessage({ type: 'COR3_DEVTOOLS_WS_SEND', message: request.message }, '*');
             sendResponse({ success: true });

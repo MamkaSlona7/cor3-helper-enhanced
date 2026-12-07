@@ -654,27 +654,20 @@ autoFinishAllJobsToggle.addEventListener('change', async () => {
     chrome.runtime.sendMessage({ action: "scheduleAutoFinishAll" }).catch(() => {});
 });
 
-// --- Per-Market Cleanup (Dismiss Failed Jobs) ---
-async function dismissFailedJobsForMarket(marketKey, btn) {
-    const storageKey = { home: 'marketData', dark: 'darkMarketData', soyuz: 'soyuzMarketData', usol: 'usolMarketData' }[marketKey];
-    const data = await chrome.storage.local.get(storageKey);
-    const md = data[storageKey];
-    if (!md || !md.recentJobs) return;
-    const failedJobs = md.recentJobs.filter(j => j.status === 'FAILED');
-    if (failedJobs.length === 0) return;
-    const marketId = MARKET_IDS[marketKey];
-    if (!marketId) return;
+// --- Per-Market & All-Markets Cleanup (Dismiss Failed Jobs) ---
+const MARKET_STORAGE_KEYS = { home: 'marketData', dark: 'darkMarketData', soyuz: 'soyuzMarketData', usol: 'usolMarketData' };
+
+async function sendDismissJobsToTab(dismissList, marketKey, btn, logLabel) {
+    if (!dismissList || dismissList.length === 0) return;
     const tab = await getCor3Tab();
     if (!tab) return;
-
-    const dismissList = failedJobs.map(j => ({ marketId, jobId: j.id }));
 
     let resp;
     try {
         resp = await chrome.tabs.sendMessage(tab.id, {
             action: 'dismissFailedJobs',
             jobs: dismissList,
-            marketKey: marketKey
+            marketKey
         });
     } catch (e) {
         console.log('[COR3 Helper] dismissFailedJobs sendMessage error:', e);
@@ -700,8 +693,40 @@ async function dismissFailedJobsForMarket(marketKey, btn) {
         if (status.active !== 'clear-failed-jobs' && !(status.queued || []).includes('clear-failed-jobs')) break;
     }
 
-    addAutoJobLog(`🧹 Dismissed ${failedJobs.length} failed job(s) from ${marketKey} market`, 'info');
+    addAutoJobLog(`🧹 Dismissed ${dismissList.length} failed job(s) ${logLabel}`, 'info');
 }
+
+async function dismissFailedJobsForMarket(marketKey, btn) {
+    const storageKey = MARKET_STORAGE_KEYS[marketKey];
+    const data = await chrome.storage.local.get(storageKey);
+    const md = data[storageKey];
+    if (!md || !md.recentJobs) return;
+    const failedJobs = md.recentJobs.filter(j => j.status === 'FAILED');
+    if (failedJobs.length === 0) return;
+    const marketId = MARKET_IDS[marketKey];
+    if (!marketId) return;
+
+    const dismissList = failedJobs.map(j => ({ marketId, jobId: j.id, marketKey }));
+    await sendDismissJobsToTab(dismissList, marketKey, btn, `from ${marketKey} market`);
+}
+
+async function dismissAllFailedJobs(btn) {
+    const data = await chrome.storage.local.get(Object.values(MARKET_STORAGE_KEYS));
+    const dismissList = [];
+    for (const [marketKey, storageKey] of Object.entries(MARKET_STORAGE_KEYS)) {
+        const md = data[storageKey];
+        const marketId = MARKET_IDS[marketKey];
+        if (!md || !Array.isArray(md.recentJobs) || !marketId) continue;
+        for (const j of md.recentJobs) {
+            if (j && j.status === 'FAILED' && j.id) {
+                dismissList.push({ marketId, jobId: j.id, marketKey });
+            }
+        }
+    }
+    if (dismissList.length === 0) return;
+    await sendDismissJobsToTab(dismissList, 'all', btn, 'across all markets');
+}
+
 ['home', 'dark', 'soyuz', 'usol'].forEach(key => {
     const btnId = { home: 'cleanupCoreMarketBtn', dark: 'cleanupDarkMarketBtn', soyuz: 'cleanupSoyuzMarketBtn', usol: 'cleanupUsolMarketBtn' }[key];
     const btn = document.getElementById(btnId);
@@ -718,6 +743,40 @@ async function dismissFailedJobsForMarket(marketKey, btn) {
         });
     }
 });
+
+const cleanupAllMarketsBtn = document.getElementById('cleanupAllMarketsBtn');
+if (cleanupAllMarketsBtn) {
+    cleanupAllMarketsBtn.addEventListener('click', async () => {
+        cleanupAllMarketsBtn.disabled = true;
+        const labelEl = document.getElementById('cleanupAllMarketsLabel');
+        const countEl = document.getElementById('cleanupAllMarketsCount');
+        const origLabel = labelEl ? labelEl.textContent : '';
+        const origTitle = cleanupAllMarketsBtn.title;
+        if (labelEl) labelEl.textContent = '⏳';
+        if (countEl) countEl.textContent = '';
+        try {
+            await dismissAllFailedJobs(cleanupAllMarketsBtn);
+        } catch (e) {
+            console.log('[COR3 Helper] Global cleanup error:', e);
+            cor3LogError('popup.js', e, { action: 'dismissFailedJobs', market: 'all' });
+        }
+        if (labelEl) labelEl.textContent = origLabel || '🧹 Clear Failed';
+        cleanupAllMarketsBtn.title = origTitle;
+        cleanupAllMarketsBtn.style.cursor = '';
+        // Re-evaluate disabled/count from storage
+        const data = await chrome.storage.local.get(Object.values(MARKET_STORAGE_KEYS));
+        let remaining = 0;
+        for (const sk of Object.values(MARKET_STORAGE_KEYS)) {
+            const md = data[sk];
+            if (md && Array.isArray(md.recentJobs)) {
+                remaining += md.recentJobs.filter(j => j && j.status === 'FAILED').length;
+            }
+        }
+        cleanupAllMarketsBtn.disabled = remaining === 0;
+        cleanupAllMarketsBtn.style.opacity = remaining > 0 ? '1' : '0.5';
+        if (countEl) countEl.textContent = remaining > 0 ? ` (${remaining})` : '';
+    });
+}
 
 function collectAllSupportedJobsUnfiltered(marketData, darkMarketData, soyuzMarketData, usolMarketData) {
     const jobs = [];

@@ -157,6 +157,20 @@
                     </label>
                 </div>
             </div>
+            <!-- Auto-Dismiss Failed Jobs -->
+            <div class="auto-decrypt-row" style="margin-top:8px;">
+                <div style="display:flex;gap:4px;">
+                    <span class="decrypt-label" style="margin-bottom: 2px;">🧹</span>
+                    <span class="decrypt-label">Auto-Dismiss Failed Jobs</span>
+                </div>
+                <div style="display:flex;align-items:center;gap:8px;">
+                    <span class="decrypt-status" id="autoDismissFailedJobsStatus">Off</span>
+                    <label class="alarm-toggle-switch">
+                        <input type="checkbox" id="autoDismissFailedJobsToggle">
+                        <span class="slider-track"></span>
+                    </label>
+                </div>
+            </div>
             <!-- Secret Connection/Server Finder -->
             <div class="auto-decrypt-row" style="margin-top:8px;">
                 <span class="decrypt-label">🔍 Secret Link/Server Finder</span>
@@ -354,7 +368,10 @@
 
     <!-- Markets -->
     <div class="section">
-        <div class="section-title">🏪 Markets</div>
+        <div class="section-header-row" style="margin-bottom:8px;">
+            <div class="section-title">🏪 Markets</div>
+            <button id="cleanupAllMarketsBtn" class="refresh-btn-small" title="Clear all failed jobs across all markets" style="font-size:11px;padding:2px 8px;opacity:0.5;" disabled><span id="cleanupAllMarketsLabel">🧹 Clear Failed</span><span id="cleanupAllMarketsCount"></span></button>
+        </div>
         <div class="sub-section">
             <div class="market-sub-header">
                 <span class="market-sub-label" id="coreMarketLabel">Market-1</span>

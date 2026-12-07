@@ -14,6 +14,7 @@ import {
     setAutoSendUsolSkipped, setAutoSendMercRetryCount, setInitialMercsReady
 } from './auto-send.js';
 import { setMarketRefreshInProgress, setAutoUpdateMarketsLastRefresh, setSeqRefreshRunning } from './auto-update-markets.js';
+import { checkAutoDismissForMarket } from './dismiss-jobs.js';
 
 function fetchDailyRewards(token) {
     fetch('https://svc-corie.cor3.gg/api/user-daily-claim/rewards', {
@@ -96,15 +97,19 @@ export function setupWsRelay() {
         }
         if (event.data && event.data.type === 'COR3_WS_MARKET') {
             chrome.storage.local.set({ marketData: event.data.market, marketDataUpdatedAt: now });
+            checkAutoDismissForMarket('home', event.data.market);
         }
         if (event.data && event.data.type === 'COR3_WS_DARK_MARKET') {
             chrome.storage.local.set({ darkMarketData: event.data.market, darkMarketAvailable: true, darkMarketDataUpdatedAt: now });
+            checkAutoDismissForMarket('dark', event.data.market);
         }
         if (event.data && event.data.type === 'COR3_WS_SOYUZ_MARKET') {
             chrome.storage.local.set({ soyuzMarketData: event.data.market, soyuzMarketAvailable: true, soyuzMarketDataUpdatedAt: now });
+            checkAutoDismissForMarket('soyuz', event.data.market);
         }
         if (event.data && event.data.type === 'COR3_WS_USOL_MARKET') {
             chrome.storage.local.set({ usolMarketData: event.data.market, usolMarketAvailable: true, usolMarketDataUpdatedAt: now });
+            checkAutoDismissForMarket('usol', event.data.market);
         }
         if (event.data && event.data.type === 'COR3_WS_LOADOUT') {
             chrome.storage.local.set({ loadoutData: event.data.loadout, loadoutAction: event.data.action, loadoutUpdatedAt: now, loadoutError: null });

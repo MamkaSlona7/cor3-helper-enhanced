@@ -7,6 +7,8 @@ import { renderPinnedTimers } from './pinned-timers.js';
 import { state, zoomList } from './state.js';
 import { findMaintenanceBlocker, resolveMarketAvailability } from '../shared/server-map.js';
 
+const failedJobsCountByMarket = { home: 0, dark: 0, soyuz: 0, usol: 0 };
+
 const marketContainer = document.getElementById('marketContainer');
 const darkMarketContainer = document.getElementById('darkMarketContainer');
 const soyuzMarketContainer = document.getElementById('soyuzMarketContainer');
@@ -358,11 +360,22 @@ function renderMarketInto(container, data, labelPrefix, idPrefix) {
         });
     }
 
+    const failedJobs = (md.recentJobs || []).filter(j => j.status === 'FAILED');
+    failedJobsCountByMarket[idPrefix] = failedJobs.length;
     const cleanupBtnMap = { home: 'cleanupCoreMarketBtn', dark: 'cleanupDarkMarketBtn', soyuz: 'cleanupSoyuzMarketBtn', usol: 'cleanupUsolMarketBtn' };
     const cleanupBtn = document.getElementById(cleanupBtnMap[idPrefix]);
     if (cleanupBtn) {
-        const failedJobs = (md.recentJobs || []).filter(j => j.status === 'FAILED');
         cleanupBtn.style.display = failedJobs.length > 0 ? '' : 'none';
+    }
+    const totalFailed = Object.values(failedJobsCountByMarket).reduce((sum, n) => sum + n, 0);
+    const cleanupAllBtn = document.getElementById('cleanupAllMarketsBtn');
+    const cleanupAllCount = document.getElementById('cleanupAllMarketsCount');
+    if (cleanupAllBtn) {
+        cleanupAllBtn.disabled = totalFailed === 0;
+        cleanupAllBtn.style.opacity = totalFailed > 0 ? '1' : '0.5';
+        if (cleanupAllCount) {
+            cleanupAllCount.textContent = totalFailed > 0 ? ` (${totalFailed})` : '';
+        }
     }
 }
 
