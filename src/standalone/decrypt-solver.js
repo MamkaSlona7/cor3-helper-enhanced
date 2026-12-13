@@ -127,8 +127,7 @@
 		while (Date.now() - start < timeout) {
 			if (window.__solverAbort) return null;
 			if (!findHackContainer()) {
-				console.log('⚠️ [waitForResponse] Hack container disappeared while waiting.');
-				return null;
+				return -1;
 			}
 			const lines = logLines();
 			for (const line of lines) {
@@ -304,7 +303,9 @@
 				return null;
 			}
 			const val = await waitForResponse(combo);
-			if (val === null) {
+			if (val === -1) {
+				return 0;
+			} else if (val === null) {
 				console.info(`❌ Mismatch count not found for ${label}`);
 			} else {
 				console.log(`   Mismatch: ${val}`);

@@ -66,10 +66,14 @@ export async function runSeller(selectedServers, selectedDownloads) {
 
         // Search for valuable files (skip if search phase found no files on this server)
         var detectedFileIds = {};
+        var filesUnavailable = false;
         if (hasSearchFiles) {
             log(serverName + ': searching for valuable files...');
             var fileSearchResult = await searchValuableFiles(serverId);
-            if (fileSearchResult && fileSearchResult.found) {
+            if (fileSearchResult && fileSearchResult.unavailable) {
+                filesUnavailable = true;
+                log(serverName + ': files not available on this server — skipping file search');
+            } else if (fileSearchResult && fileSearchResult.found) {
                 var valuableFound = fileSearchResult.found.filter(function (f) { return f.basePrice > 0; });
                 for (var dfi = 0; dfi < valuableFound.length; dfi++) {
                     detectedFileIds[valuableFound[dfi].id] = true;
@@ -98,9 +102,12 @@ export async function runSeller(selectedServers, selectedDownloads) {
             log(serverName + ': skipping log search-valuable (no valuable logs found during scan)');
         }
 
-        // Re-fetch files from server
-        var files = await getServerFiles(serverId);
-        var valuableFiles = filterValuableFiles(files);
+        // Re-fetch files from server (skip if server does not support files)
+        var valuableFiles = [];
+        if (!filesUnavailable) {
+            var files = await getServerFiles(serverId);
+            valuableFiles = filterValuableFiles(files);
+        }
 
         // Filter to only files that were detected by search-valuable
         var hasFileFilter = Object.keys(detectedFileIds).length > 0;
@@ -123,6 +130,7 @@ export async function runSeller(selectedServers, selectedDownloads) {
             }
         }
 
+        var downloadedOnServer = 0;
         // Download detected files only
         for (var fi = 0; fi < valuableFiles.length; fi++) {
             if (!running) break;
@@ -131,6 +139,7 @@ export async function runSeller(selectedServers, selectedDownloads) {
             log(serverName + ': downloading file "' + vf.name + '" (tags: ' + tagLabels + ', price: ' + vf.basePrice + ')');
             var dlOk = await downloadFile(serverId, vf.fileId);
             if (dlOk) {
+                downloadedOnServer++;
                 log(serverName + ': file downloaded \u2713', 'success');
             } else {
                 log(serverName + ': file download failed', 'error');
@@ -171,6 +180,7 @@ export async function runSeller(selectedServers, selectedDownloads) {
             log(serverName + ': downloading log "' + vl.message + '" (tags: ' + ltagLabels + ', price: ' + vl.basePrice + ')');
             var dlLogOk = await downloadLog(serverId, vl.seq);
             if (dlLogOk) {
+                downloadedOnServer++;
                 log(serverName + ': log downloaded \u2713', 'success');
             } else {
                 log(serverName + ': log download failed', 'error');
@@ -187,39 +197,42 @@ export async function runSeller(selectedServers, selectedDownloads) {
             }
         }
 
-        // Refresh downloads folder and update Downloads tab
-        log(serverName + ': refreshing downloads folder...');
-        await delay(500);
-        var dlFiles = await getDownloadsFolder();
-        var valuableDlFiles = dlFiles.filter(function (f) { return f.isValuable; });
-        _sellerDownloadsData = { files: [] };
-        for (var di = 0; di < valuableDlFiles.length; di++) {
-            var dlFile = valuableDlFiles[di];
-            var isCached = !!_fileAnalysisCache[dlFile.id];
-            if (!isCached) await delay(300);
-            var analysis = await getFileAnalysis(dlFile.id);
-            var dlTags = [];
-            var dlSource = '\u2014';
-            if (analysis) {
-                dlTags = (analysis.tags || []).map(function (t) {
-                    return typeof t === 'string' ? { key: t, label: t } : t;
+        // Refresh downloads folder only if something was downloaded on this server
+        if (downloadedOnServer > 0) {
+            log(serverName + ': refreshing downloads folder...');
+            await delay(500);
+            var dlFiles = await getDownloadsFolder();
+            var valuableDlFiles = dlFiles.filter(function (f) { return f.isValuable; });
+            _sellerDownloadsData = { files: [] };
+            for (var di = 0; di < valuableDlFiles.length; di++) {
+                if (!running) break;
+                var dlFile = valuableDlFiles[di];
+                var isCached = !!_fileAnalysisCache[dlFile.id];
+                if (!isCached) await delay(300);
+                var analysis = await getFileAnalysis(dlFile.id);
+                var dlTags = [];
+                var dlSource = '\u2014';
+                if (analysis) {
+                    dlTags = (analysis.tags || []).map(function (t) {
+                        return typeof t === 'string' ? { key: t, label: t } : t;
+                    });
+                    dlSource = analysis.source || '\u2014';
+                }
+                if (dlTags.length === 0) {
+                    continue;
+                }
+                _sellerDownloadsData.files.push({
+                    id: dlFile.id,
+                    name: dlFile.name,
+                    source: dlSource,
+                    tags: dlTags,
+                    status: 'OPEN',
+                    selected: false
                 });
-                dlSource = analysis.source || '\u2014';
             }
-            if (dlTags.length === 0) {
-                continue;
-            }
-            _sellerDownloadsData.files.push({
-                id: dlFile.id,
-                name: dlFile.name,
-                source: dlSource,
-                tags: dlTags,
-                status: 'OPEN',
-                selected: false
-            });
+            updateDownloadsUI(_sellerDownloadsData);
+            log(serverName + ': downloads folder has ' + _sellerDownloadsData.files.length + ' valuable file(s)');
         }
-        updateDownloadsUI(_sellerDownloadsData);
-        log(serverName + ': downloads folder has ' + _sellerDownloadsData.files.length + ' valuable file(s)');
 
         log(serverName + ': done processing');
     }

@@ -122,7 +122,11 @@ export async function searchValuableFiles(serverId) {
     try {
         var resp = await waitForEvent('COR3_VALUABLE_FILE_SEARCH', 30000);
         if (resp.error) {
-            log('File search-valuable error: ' + JSON.stringify(resp.error), 'error');
+            var errMsg = resp.error.message || resp.error.kind || JSON.stringify(resp.error);
+            if (errMsg.indexOf('sai-files-not-available') >= 0) {
+                return { unavailable: true };
+            }
+            log('File search-valuable error: ' + errMsg, 'error');
             return null;
         }
         return resp.data || null;
