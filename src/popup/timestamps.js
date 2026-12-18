@@ -21,7 +21,7 @@ const TIMESTAMP_PAIRS = [
     [usolMarketLastUpdated, 'usolMarketDataUpdatedAt'],
     [expeditionLastUpdated, 'expeditionsDataUpdatedAt'],
     [decisionLastUpdated, 'expeditionsDataUpdatedAt'],
-    [personalDroneLastUpdated, 'expeditionsDataUpdatedAt'],
+    [personalDroneLastUpdated, 'droneMissionUpdatedAt'],
     [inventoryLastUpdated, 'stashDataUpdatedAt'],
     [archivedExpLastUpdated, 'archivedExpeditionsUpdatedAt'],
     [mercenariesLastUpdated, 'mercenariesUpdatedAt'],

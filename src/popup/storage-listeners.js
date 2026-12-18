@@ -5,7 +5,7 @@
 // This module handles the remaining cases.
 
 import { refreshAllTimestamps } from './timestamps.js';
-import { loadExpeditions } from './expeditions.js';
+import { loadExpeditions, loadDroneMission } from './expeditions.js';
 import { loadArchivedExpeditions } from './archived-expeditions.js';
 import { loadCachedDailyOps } from './daily-ops.js';
 
@@ -17,6 +17,11 @@ chrome.storage.onChanged.addListener((changes, area) => {
     // Expedition data (not handled by expeditions.js — it only caches for veteran check)
     if (changes.expeditionsData) {
         loadExpeditions();
+        refreshAllTimestamps();
+    }
+
+    if (changes.droneMissionData) {
+        loadDroneMission();
         refreshAllTimestamps();
     }
 

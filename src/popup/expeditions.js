@@ -19,12 +19,120 @@ let savedRiskMod = -5;
 const personalDroneSectionToggle = document.getElementById('personalDroneSectionToggle');
 const personalDroneSectionBody = document.getElementById('personalDroneSectionBody');
 const personalDroneContainer = document.getElementById('personalDroneContainer');
+const refreshDroneMissionBtn = document.getElementById('refreshDroneMissionBtn');
+const droneStatusBadge = document.getElementById('droneStatusBadge');
 
-personalDroneSectionToggle.addEventListener('click', async () => {
+personalDroneSectionToggle.addEventListener('click', () => {
     personalDroneSectionToggle.classList.toggle('open');
     personalDroneSectionBody.classList.toggle('open');
-    personalDroneContainer.replaceChildren(_h('div', null, _h('div', {className: 'no-decisions'}, 'Soon\u2122')));
+    loadDroneMission();
 });
+
+if (refreshDroneMissionBtn) {
+    refreshDroneMissionBtn.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        const tab = await getCor3Tab();
+        if (tab) {
+            chrome.tabs.sendMessage(tab.id, { action: 'requestDroneMission' }).catch(() => {});
+        }
+    });
+}
+
+export function renderDroneMission(mission) {
+    if (!personalDroneContainer) return;
+    if (droneStatusBadge) {
+        droneStatusBadge.textContent = mission && mission.status ? `(${mission.status})` : '';
+    }
+    if (!mission) {
+        personalDroneContainer.replaceChildren(
+            _h('div', { className: 'no-decisions' }, 'No active drone mission.')
+        );
+        return;
+    }
+
+    const allEvents = Array.isArray(mission.channelEvents) ? mission.channelEvents : [];
+    const delivered = typeof mission.deliveredEventCount === 'number'
+        ? allEvents.slice(0, mission.deliveredEventCount)
+        : allEvents;
+    const resolvedMap = new Map((mission.resolvedEvents || []).map(r => [r.eventId, r.optionId]));
+
+    const frag = document.createDocumentFragment();
+    const headerCard = _h('div', { className: 'expedition-card', style: 'margin-bottom:6px;' },
+        _h('div', { className: 'exp-header' },
+            _h('span', { className: 'exp-title' }, '🛸 ' + (mission.locationName || mission.missionName || 'Drone Mission')),
+            _h('span', { className: 'exp-status ' + (mission.status === 'RUNNING' ? 'in-progress' : 'completed') }, mission.status || 'UNKNOWN')
+        ),
+        mission.launchDurability !== undefined
+            ? _h('div', { className: 'exp-detail' }, 'Durability: ', _h('span', { className: 'exp-value' }, String(mission.launchDurability)))
+            : null
+    );
+    frag.appendChild(headerCard);
+
+    if (delivered.length === 0) {
+        frag.appendChild(_h('div', { className: 'no-decisions' }, 'No drone events delivered yet.'));
+    } else {
+        const displayEvents = [...delivered].reverse();
+        displayEvents.forEach((ev, idx) => {
+            const isLatest = idx === 0;
+            const isChoice = ev.type === 'DECISION' || ev.type === 'HAZARD';
+            const chosenId = resolvedMap.get(ev.eventId);
+            const canAnswer = isChoice && !chosenId && mission.status === 'RUNNING' && isLatest;
+
+            const card = _h('div', { className: 'decision-card', style: 'margin-bottom:6px;' },
+                _h('div', { style: 'display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;' },
+                    _h('span', { style: 'font-size:10px;font-weight:bold;color:var(--accent-cyan);' }, ev.type || 'EVENT'),
+                    chosenId
+                        ? _h('span', { style: 'font-size:9px;color:var(--accent-green);' }, 'RESOLVED')
+                        : (canAnswer ? _h('span', { style: 'font-size:9px;color:var(--accent-orange);' }, 'PENDING') : null)
+                ),
+                ev.message ? _h('div', { style: 'font-size:10px;color:var(--text-secondary);margin-bottom:4px;' }, ev.message) : null
+            );
+
+            if (isChoice && Array.isArray(ev.options)) {
+                const visibleOpts = ev.options.filter(o => !o.requiredModuleId);
+                const optsWrap = _h('div', { style: 'display:flex;flex-direction:column;gap:3px;' });
+                visibleOpts.forEach(opt => {
+                    const eff = opt.effect || {};
+                    const lootD = eff.lootDelta ?? 0;
+                    const riskD = eff.riskDelta ?? 0;
+                    const lootMod = modifiersEnabled ? savedLootMod : 1;
+                    const riskMod = modifiersEnabled ? savedRiskMod : -1;
+                    const score = Math.round((lootD * lootMod) + (riskD * riskMod));
+                    const isSelected = chosenId === opt.id;
+
+                    const btn = _h('button', {
+                        className: 'decision-option-btn' + (isSelected ? ' selected' : ''),
+                        disabled: !canAnswer,
+                        style: 'text-align:left;padding:4px 6px;font-size:10px;',
+                        onClick: async () => {
+                            if (!canAnswer) return;
+                            btn.disabled = true;
+                            const tab = await getCor3Tab();
+                            if (tab) {
+                                chrome.tabs.sendMessage(tab.id, {
+                                    action: 'respondDroneEvent',
+                                    missionId: mission.id,
+                                    eventId: ev.eventId,
+                                    optionId: opt.id
+                                }).catch(() => {});
+                            }
+                        }
+                    }, `${isSelected ? '✓ ' : ''}${opt.label || opt.id} (Loot ${lootD >= 0 ? '+' + lootD : lootD}, Risk ${riskD >= 0 ? '+' + riskD : riskD} | Score ${score})`);
+                    optsWrap.appendChild(btn);
+                });
+                card.appendChild(optsWrap);
+            }
+            frag.appendChild(card);
+        });
+    }
+
+    personalDroneContainer.replaceChildren(frag);
+}
+
+export async function loadDroneMission() {
+    const { droneMissionData } = await chrome.storage.local.get('droneMissionData');
+    renderDroneMission(droneMissionData || null);
+}
 
 decisionsSectionToggle.addEventListener('click', () => {
     decisionsSectionToggle.classList.toggle('open');
@@ -33,6 +141,7 @@ decisionsSectionToggle.addEventListener('click', () => {
 
 // On popup open: load cached expeditions (no WS requests)
 loadExpeditions();
+loadDroneMission();
 
 export function setModifiers(enabled, loot, risk) {
     modifiersEnabled = enabled;
