@@ -298,6 +298,51 @@ export function handleWsMessage(rawData, socket) {
         return;
     }
 
+    // Intercept drone-missions responses & live events
+    if (eventName === 'drone-missions' && payload && payload.event) {
+        var dmAction = payload.event.action;
+        if (dmAction === 'get.active' || dmAction === 'launch' || dmAction === 'resolve.event' || dmAction === 'claim') {
+            window.__cor3DroneMission = (payload.data && typeof payload.data === 'object' && !Array.isArray(payload.data)) ? payload.data : null;
+            window.postMessage({ type: 'COR3_WS_DRONE_MISSION', mission: window.__cor3DroneMission }, '*');
+            return;
+        }
+        if (dmAction === 'event' && payload.data && payload.data.missionId && payload.data.event) {
+            var evData = payload.data;
+            var curDm = window.__cor3DroneMission;
+            if (!curDm || curDm.id !== evData.missionId) {
+                curDm = {
+                    id: evData.missionId,
+                    status: 'RUNNING',
+                    channelEvents: [evData.event],
+                    deliveredEventCount: 1,
+                    resolvedEvents: []
+                };
+            } else {
+                var existingEv = Array.isArray(curDm.channelEvents) ? curDm.channelEvents : [];
+                var alreadyIn = existingEv.some(function (ce) { return ce.eventId === evData.event.eventId; });
+                var nextEvents = alreadyIn ? existingEv : existingEv.concat([evData.event]);
+                var nextCount = Math.min(nextEvents.length, (curDm.deliveredEventCount || 0) + (alreadyIn ? 0 : 1));
+                curDm = Object.assign({}, curDm, {
+                    channelEvents: nextEvents,
+                    deliveredEventCount: nextCount,
+                    launchDurability: evData.droneDurability !== undefined ? evData.droneDurability : curDm.launchDurability
+                });
+            }
+            window.__cor3DroneMission = curDm;
+            window.postMessage({ type: 'COR3_WS_DRONE_MISSION', mission: curDm }, '*');
+            return;
+        }
+        if ((dmAction === 'completed' || dmAction === 'loot.expired') && payload.data && payload.data.missionId) {
+            if (window.__cor3DroneMission && window.__cor3DroneMission.id === payload.data.missionId) {
+                window.__cor3DroneMission = Object.assign({}, window.__cor3DroneMission, {
+                    status: payload.data.status || (dmAction === 'loot.expired' ? 'ARCHIVED' : 'COMPLETED')
+                });
+                window.postMessage({ type: 'COR3_WS_DRONE_MISSION', mission: window.__cor3DroneMission }, '*');
+            }
+            return;
+        }
+    }
+
     // Intercept market responses — handle get.options, get.lots, get.jobs separately
     // Markets are fetched one at a time (sequential per market) but within each market,
     // get.options + get.lots + get.jobs are sent as a parallel batch.

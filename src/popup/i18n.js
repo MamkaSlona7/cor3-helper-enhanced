@@ -187,6 +187,7 @@ const EXACT_RU = {
     'Apply modifiers to scores': 'Применять модификаторы к оценке',
     'Get rid of Veterans (🎖️)': 'Избавляться от ветеранов (🎖️)',
     'Auto-choose highest score before deadline': 'Автовыбор лучшего варианта до дедлайна',
+    'Auto-choose drone expedition events': 'Автовыбор действий в экспедициях дрона',
     'Do not wait to auto choose': 'Не ждать перед автовыбором',
     '✓ Confirm': '✓ Подтвердить',
     'Extending...': 'Продление...',

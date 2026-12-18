@@ -53,6 +53,9 @@ export function setupMessageListener() {
         } else if (request.action === "requestExpeditions") {
             window.postMessage({ type: 'COR3_REQUEST_EXPEDITIONS' }, '*');
             sendResponse({ success: true });
+        } else if (request.action === "requestDroneMission") {
+            window.postMessage({ type: 'COR3_REQUEST_DRONE_MISSION' }, '*');
+            sendResponse({ success: true });
         } else if (request.action === "requestNetworkMap") {
             window.postMessage({ type: 'COR3_REQUEST_NETWORK_MAP' }, '*');
             sendResponse({ success: true });

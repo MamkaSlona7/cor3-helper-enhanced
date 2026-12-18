@@ -46,7 +46,7 @@ export async function applyHelperMode(helper, mode) {
             } else if (key === 'decisionModifiers') {
                 let loot = oldValues[key] ? (oldValues[key]).loot : 1;
                 let risk = oldValues[key] ? (oldValues[key]).risk : -5;
-                disabledValue = {"autoChoose":false,"enabled":false,"getRidOfVeterans":false,"loot":loot,"noWaitAutoChoose":false,"risk":risk};
+                disabledValue = {"autoChoose":false,"droneAutoChoose":false,"enabled":false,"getRidOfVeterans":false,"loot":loot,"noWaitAutoChoose":false,"risk":risk};
                 value = state.isHelper ? disabledValue : (oldValues[key] ?? disabledValue);
                 pendingSets[key] = value;
             } else {
@@ -106,6 +106,8 @@ export async function applyHelperMode(helper, mode) {
 
         document.getElementById('autoChooseCheckbox').checked = Boolean(dm.autoChoose);
         document.getElementById('noWaitAutoChooseCheckbox').checked = Boolean(dm.noWaitAutoChoose);
+        const droneCb = document.getElementById('droneAutoChooseCheckbox');
+        if (droneCb) droneCb.checked = Boolean(dm.droneAutoChoose);
         document.getElementById('getRidOfVeteransToggle').checked = Boolean(dm.getRidOfVeterans);
 
         document.getElementById('autoSendMercenaryToggle').checked = Boolean(asm.enabled);

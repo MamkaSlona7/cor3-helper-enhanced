@@ -663,6 +663,13 @@ export function installMessageListener() {
         if (event.data && event.data.type === 'COR3_RESPOND_DECISION') {
             window.__cor3RespondDecision(event.data.expeditionId, event.data.messageId, event.data.selectedOption);
         }
+        // Drone mission request / event resolution
+        if (event.data && event.data.type === 'COR3_REQUEST_DRONE_MISSION') {
+            window.__cor3RequestDroneMission();
+        }
+        if (event.data && event.data.type === 'COR3_RESPOND_DRONE_EVENT') {
+            window.__cor3RespondDroneEvent(event.data.missionId, event.data.eventId, event.data.optionId);
+        }
         // Archived expeditions request
         if (event.data && event.data.type === 'COR3_REQUEST_ARCHIVED_EXPEDITIONS') {
             window.__cor3RequestArchivedExpeditions();

@@ -2,7 +2,7 @@
 // This is the first window message listener in content.js
 
 import { isContextValid, _automationFinish, _broadcastQueueStatus, getAutomationActive, setAutomationActive } from './helpers.js';
-import { checkAutoChooseFromContent } from './auto-choose.js';
+import { checkAutoChooseFromContent, checkAutoChooseDroneFromContent } from './auto-choose.js';
 import {
     checkAutoSendOnExpeditionData, proceedWithMerc,
     autoSendInProgress, autoSendExpeditionId, autoSendAwaitingMercenaries,
@@ -57,6 +57,10 @@ export function setupWsRelay() {
         if (event.data && event.data.type === 'COR3_WS_DECISIONS') {
             chrome.storage.local.set({ expeditionDecisions: event.data.decisions });
             checkAutoChooseFromContent(event.data.decisions);
+        }
+        if (event.data && event.data.type === 'COR3_WS_DRONE_MISSION') {
+            chrome.storage.local.set({ droneMissionData: event.data.mission || null, droneMissionUpdatedAt: now });
+            if (event.data.mission) checkAutoChooseDroneFromContent(event.data.mission);
         }
         if (event.data && event.data.type === 'COR3_WS_SPECIALISTS') {
             chrome.storage.local.set({ specialistsData: event.data.data, specialistsDataUpdatedAt: now });

@@ -1,10 +1,12 @@
 // --- Modifier edit/save/cancel/toggle ---
 import { renderDecisions, checkAutoChoose, setModifiers, updateModifierDisplayValues } from './expeditions.js';
+import { getCor3Tab } from './utils.js';
 
 const lootModInput = document.getElementById('lootModifier');
 const riskModInput = document.getElementById('riskModifier');
 const autoChooseCheckbox = document.getElementById('autoChooseCheckbox');
 const noWaitAutoChooseCheckbox = document.getElementById('noWaitAutoChooseCheckbox');
+const droneAutoChooseCheckbox = document.getElementById('droneAutoChooseCheckbox');
 const noWaitRow = document.getElementById('noWaitRow');
 const editModifiersBtn = document.getElementById('editModifiersBtn');
 const saveModifiersBtn = document.getElementById('saveModifiersBtn');
@@ -38,6 +40,7 @@ function saveDecisionModifiers() {
             enabled: modifiersEnabled,
             autoChoose: autoChooseCheckbox.checked,
             noWaitAutoChoose: noWaitAutoChooseCheckbox ? noWaitAutoChooseCheckbox.checked : false,
+            droneAutoChoose: droneAutoChooseCheckbox ? droneAutoChooseCheckbox.checked : false,
             getRidOfVeterans: getRidOfVeteransToggle ? getRidOfVeteransToggle.checked : false
         }
     });
@@ -113,6 +116,16 @@ if (noWaitAutoChooseCheckbox) {
     });
 }
 
+if (droneAutoChooseCheckbox) {
+    droneAutoChooseCheckbox.addEventListener('change', async () => {
+        saveDecisionModifiers();
+        if (droneAutoChooseCheckbox.checked) {
+            const tab = await getCor3Tab();
+            if (tab) chrome.tabs.sendMessage(tab.id, { action: 'requestDroneMission' }).catch(() => {});
+        }
+    });
+}
+
 if (getRidOfVeteransToggle) {
     getRidOfVeteransToggle.addEventListener('change', () => {
         saveDecisionModifiers();
@@ -127,6 +140,7 @@ chrome.storage.sync.get('decisionModifiers', (data) => {
         modifiersEnabled = data.decisionModifiers.enabled !== false;
         autoChooseCheckbox.checked = !!data.decisionModifiers.autoChoose;
         if (noWaitAutoChooseCheckbox) noWaitAutoChooseCheckbox.checked = !!data.decisionModifiers.noWaitAutoChoose;
+        if (droneAutoChooseCheckbox) droneAutoChooseCheckbox.checked = !!data.decisionModifiers.droneAutoChoose;
         if (getRidOfVeteransToggle) getRidOfVeteransToggle.checked = !!data.decisionModifiers.getRidOfVeterans;
         if (noWaitRow) noWaitRow.style.display = autoChooseCheckbox.checked ? '' : 'none';
     }

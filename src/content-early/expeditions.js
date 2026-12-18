@@ -79,6 +79,29 @@ window.__cor3RespondDecision = function (expeditionId, messageId, selectedOption
     return sent;
 };
 
+// Request active drone mission via WS
+window.__cor3RequestDroneMission = function () {
+    enterRooms(['drone-missions']).then(function () {
+        var msg = '42["event",{"event":{"name":"drone-missions","action":"get.active"},"data":{}}]';
+        wsSend(msg);
+    });
+    return true;
+};
+
+// Send drone mission event resolution via WS
+window.__cor3RespondDroneEvent = function (missionId, eventId, optionId) {
+    var payload = JSON.stringify({
+        missionId: missionId,
+        eventId: eventId,
+        optionId: optionId
+    });
+    var msg = '42["event",{"event":{"name":"drone-missions","action":"resolve.event"},"data":' + payload + '}]';
+    console.log('[COR3 Helper] Sending drone event response:', optionId);
+    return enterRooms(['drone-missions']).then(function () {
+        return wsSend(msg);
+    });
+};
+
 // Request archived expeditions
 window.__cor3RequestArchivedExpeditions = function () {
     console.log('[COR3 Helper] Requesting archived expeditions');
